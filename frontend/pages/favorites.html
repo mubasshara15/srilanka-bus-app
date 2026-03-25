@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Favorites — SLBus</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+<main>
+  <div class="page-header">
+    <div class="container">
+      <div class="breadcrumb"><a href="../index.html">Home</a> › Favorites</div>
+      <h1>❤️ My Favorite Routes</h1>
+      <p>Your saved routes for quick access</p>
+    </div>
+  </div>
+
+  <div class="container" style="padding-bottom:3rem">
+    <div id="favContent">
+      <div class="loading-overlay"><div class="spinner"></div><span>Loading favorites…</span></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <p>🚌 SLBus | <a href="../index.html">← Home</a></p>
+</footer>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!Auth.isLoggedIn()) {
+      document.getElementById('favContent').innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🔑</div>
+          <h3>Login Required</h3>
+          <p style="margin-bottom:1.5rem">Please login to view your saved routes</p>
+          <button class="btn btn-primary btn-lg" onclick="Modal.open('authModal')">Login / Register</button>
+        </div>`;
+      return;
+    }
+    loadFavorites();
+  });
+
+  async function loadFavorites() {
+    const container = document.getElementById('favContent');
+    try {
+      const res = await FavoriteAPI.getAll();
+      const favs = res.data;
+
+      if (!favs.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">❤️</div>
+            <h3>No saved routes yet</h3>
+            <p style="margin-bottom:1.5rem">Search for routes and tap the heart icon to save them here</p>
+            <a href="timetable.html" class="btn btn-primary btn-lg">Search Buses</a>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:1.25rem">${favs.length} saved route${favs.length !== 1 ? 's' : ''}</p>
+        <div class="routes-grid">
+          ${favs.map(f => `
+            <div class="route-card fade-in" style="position:relative">
+              <div class="route-icon">❤️</div>
+              <div class="route-info" style="flex:1">
+                <div class="route-path">
+                  <a href="route-detail.html?id=${f.route_id}" style="color:inherit;text-decoration:none">
+                    <span>${f.start_location}</span>
+                    <span class="route-arrow"> → </span>
+                    <span>${f.end_location}</span>
+                  </a>
+                </div>
+                <div class="route-meta">
+                  ${f.route_number ? `Route #${f.route_number} &nbsp;·&nbsp;` : ''}
+                  ${f.distance_km ? `${f.distance_km} km &nbsp;·&nbsp;` : ''}
+                  ${f.bus_count} schedule${f.bus_count !== 1 ? 's' : ''}
+                  &nbsp;·&nbsp; Saved ${new Date(f.created_at).toLocaleDateString()}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:flex-end">
+                <a href="timetable.html?from=${encodeURIComponent(f.start_location)}&to=${encodeURIComponent(f.end_location)}"
+                   class="btn btn-outline btn-sm">View</a>
+                <button class="btn btn-danger btn-sm" onclick="removeFav(${f.route_id}, this.closest('.route-card'))">Remove</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    } catch (e) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Error loading favorites</h3><p>${e.message}</p></div>`;
+    }
+  }
+
+  async function removeFav(routeId, card) {
+    try {
+      await FavoriteAPI.remove(routeId);
+      card.style.opacity = '0';
+      card.style.transform = 'scale(0.95)';
+      card.style.transition = '0.3s';
+      setTimeout(() => { card.remove(); }, 300);
+      Toast.info('Removed from favorites');
+    } catch (e) {
+      Toast.error(e.message);
+    }
+  }
+
+  // Re-load when auth changes
+  function onAuthChange() { loadFavorites(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Route Details — SLBus</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+<main>
+  <div id="pageContent">
+    <div class="loading-overlay" style="min-height:80vh">
+      <div class="spinner"></div><span>Loading route details…</span>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <p>🚌 SLBus | <a href="routes.html">← All Routes</a></p>
+</footer>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    if (!id) {
+      document.getElementById('pageContent').innerHTML = `
+        <div class="container" style="padding:4rem 0;text-align:center">
+          <div style="font-size:3rem">⚠️</div>
+          <h2>No route specified</h2>
+          <a href="routes.html" class="btn btn-primary" style="margin-top:1rem">Browse Routes</a>
+        </div>`;
+      return;
+    }
+
+    try {
+      const res = await RouteAPI.getById(id);
+      const route = res.data;
+      document.title = `${route.start_location} → ${route.end_location} — SLBus`;
+
+      let isFav = false;
+      if (Auth.isLoggedIn()) {
+        try {
+          const favRes = await FavoriteAPI.check(id);
+          isFav = favRes.isFavorited;
+        } catch(e) {}
+      }
+
+      // Stops timeline
+      const stopsHtml = route.stops.length
+        ? `<div class="stop-timeline">
+            ${route.stops.map(s => `
+              <div class="stop-item">
+                <strong>${s.stop_name}</strong>
+                ${s.distance_from_start ? `<span style="color:var(--text-muted);font-size:0.78rem;margin-left:8px">${s.distance_from_start} km</span>` : ''}
+              </div>`).join('')}
+          </div>`
+        : '<p style="color:var(--text-muted)">No stops data available</p>';
+
+      // Timetable rows
+      const schedRows = route.timetables.map(t => `
+        <tr>
+          <td><strong>${t.bus_number}</strong><br><span style="font-size:0.75rem;color:var(--text-muted)">${t.operator || ''}</span></td>
+          <td><span class="badge ${Format.busTypeBadgeClass(t.bus_type)}">${Format.busType(t.bus_type)}</span></td>
+          <td style="font-weight:700;color:var(--teal)">${Format.time(t.departure_time)}</td>
+          <td style="font-weight:700;color:var(--teal)">${Format.time(t.arrival_time)}</td>
+          <td>${Format.daysShort(t.days_of_operation)}</td>
+          <td>${Format.peakBadge({ isPeak: t.peak?.isPeak, label: t.peak?.label })}</td>
+          <td>${Format.acBadge(t.ac)}</td>
+        </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:2rem">No schedules available</td></tr>`;
+
+      document.getElementById('pageContent').innerHTML = `
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="container">
+            <div class="breadcrumb"><a href="../index.html">Home</a> › <a href="routes.html">Routes</a> › Route Details</div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+              <div>
+                <h1 style="display:flex;align-items:center;gap:0.5rem">
+                  🚌 ${route.start_location} <span style="color:var(--saffron)">→</span> ${route.end_location}
+                </h1>
+                <p>
+                  ${route.route_number ? `Route #${route.route_number} &nbsp;·&nbsp;` : ''}
+                  ${route.distance_km ? `${route.distance_km} km &nbsp;·&nbsp;` : ''}
+                  ${route.timetables.length} scheduled service${route.timetables.length !== 1 ? 's' : ''}
+                </p>
+              </div>
+              <div style="display:flex;gap:0.75rem">
+                <button id="favBtn" class="btn btn-ghost" onclick="toggleFav(${route.id})">
+                  ${isFav ? '❤️ Saved' : '🤍 Save Route'}
+                </button>
+                <a href="timetable.html?from=${encodeURIComponent(route.start_location)}&to=${encodeURIComponent(route.end_location)}" class="btn btn-primary">
+                  🔍 View All Schedules
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="container" style="padding-bottom:3rem">
+          <div class="grid-2" style="gap:2rem;margin-bottom:2rem">
+
+            <!-- Route Info -->
+            <div class="card">
+              <div class="card-header">
+                <h3>Route Information</h3>
+                <span class="badge badge-teal">Active</span>
+              </div>
+              <div class="card-body">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem">
+                  <div>
+                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">From</div>
+                    <div style="font-weight:700;font-size:1.1rem">${route.start_location}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">To</div>
+                    <div style="font-weight:700;font-size:1.1rem">${route.end_location}</div>
+                  </div>
+                  ${route.distance_km ? `
+                  <div>
+                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Distance</div>
+                    <div style="font-weight:700">${route.distance_km} km</div>
+                  </div>` : ''}
+                  <div>
+                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Schedules</div>
+                    <div style="font-weight:700">${route.timetables.length} buses</div>
+                  </div>
+                </div>
+                ${route.via ? `
+                <div>
+                  <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Via</div>
+                  <div style="font-size:0.88rem;color:var(--text-muted)">${route.via}</div>
+                </div>` : ''}
+              </div>
+            </div>
+
+            <!-- Stops -->
+            <div class="card">
+              <div class="card-header">
+                <h3>Stops Along Route</h3>
+                <span class="badge badge-saffron">${route.stops.length} stops</span>
+              </div>
+              <div class="card-body">${stopsHtml}</div>
+            </div>
+          </div>
+
+          <!-- Timetable -->
+          <div class="card">
+            <div class="card-header">
+              <h3>📅 Full Schedule</h3>
+              <span class="badge badge-teal">${route.timetables.length} services</span>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="timetable-table">
+                <thead>
+                  <tr>
+                    <th>Bus</th><th>Type</th><th>Departure</th>
+                    <th>Arrival</th><th>Days</th><th>Status</th><th>Amenities</th>
+                  </tr>
+                </thead>
+                <tbody>${schedRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    } catch (err) {
+      document.getElementById('pageContent').innerHTML = `
+        <div class="container" style="padding:4rem 0;text-align:center">
+          <div style="font-size:3rem">⚠️</div>
+          <h2>Route not found</h2>
+          <p style="color:var(--text-muted);margin-bottom:1rem">${err.message}</p>
+          <a href="routes.html" class="btn btn-primary">Browse All Routes</a>
+        </div>`;
+    }
+  });
+
+  async function toggleFav(routeId) {
+    if (!Auth.isLoggedIn()) { Modal.open('authModal'); return; }
+    const btn = document.getElementById('favBtn');
+    try {
+      const checkRes = await FavoriteAPI.check(routeId);
+      if (checkRes.isFavorited) {
+        await FavoriteAPI.remove(routeId);
+        btn.innerHTML = '🤍 Save Route';
+        Toast.info('Removed from favorites');
+      } else {
+        await FavoriteAPI.add(routeId);
+        btn.innerHTML = '❤️ Saved';
+        Toast.success('Route saved to favorites! ❤️');
+      }
+    } catch (e) {
+      Toast.error(e.message);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLBus — Smart Sri Lanka Bus Timetable</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- Navbar injected by navbar.js -->
+
+<main>
+  <!-- ─── Hero Section ──────────────────────────────────────── -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-badge">🇱🇰 Sri Lanka Public Transport</div>
+      <h1>Travel <span class="highlight">Smarter</span><br>Across Sri Lanka</h1>
+      <p>Search bus routes, check real-time timetables, and plan your journey with ease.</p>
+
+      <!-- Search Card -->
+      <div class="search-card slide-up">
+        <div class="search-tabs">
+          <button class="search-tab active" onclick="switchSearchTab('route', this)">🗺️ Search by Route</button>
+          <button class="search-tab" onclick="switchSearchTab('bus', this)">🚌 Search by Bus No.</button>
+        </div>
+
+        <!-- Route Search -->
+        <div id="routeSearch">
+          <div class="search-row">
+            <div class="form-group autocomplete-wrapper">
+              <label>From</label>
+              <input type="text" id="fromInput" placeholder="e.g. Colombo" autocomplete="off" />
+            </div>
+            <button class="swap-btn" onclick="swapLocations()" title="Swap">⇄</button>
+            <div class="form-group autocomplete-wrapper">
+              <label>To</label>
+              <input type="text" id="toInput" placeholder="e.g. Kandy" autocomplete="off" />
+            </div>
+            <button class="btn btn-primary btn-lg" onclick="searchByRoute()" style="align-self:flex-end">
+              🔍 Search
+            </button>
+          </div>
+        </div>
+
+        <!-- Bus Number Search -->
+        <div id="busSearch" style="display:none">
+          <div class="search-row" style="grid-template-columns: 1fr auto">
+            <div class="form-group">
+              <label>Bus Number</label>
+              <input type="text" id="busNumInput" placeholder="e.g. NB-1001" autocomplete="off" />
+            </div>
+            <button class="btn btn-primary btn-lg" onclick="searchByBusNumber()" style="align-self:flex-end">
+              🔍 Search
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Stats Bar ─────────────────────────────────────────── -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item">
+      <div class="stat-value" id="statBuses">—</div>
+      <div class="stat-label">Total Buses</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statRoutes">—</div>
+      <div class="stat-label">Routes Covered</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statSchedules">—</div>
+      <div class="stat-label">Daily Schedules</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statCities">15+</div>
+      <div class="stat-label">Cities Connected</div>
+    </div>
+  </div>
+
+  <!-- ─── Popular Routes ───────────────────────────────────── -->
+  <section class="section">
+    <div class="container">
+      <h2 class="section-title">Popular Routes</h2>
+      <p class="section-subtitle">Most searched bus routes in Sri Lanka</p>
+      <div class="routes-grid" id="popularRoutes">
+        <div class="loading-overlay"><div class="spinner"></div><span>Loading routes…</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Features ─────────────────────────────────────────── -->
+  <section class="section" style="background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+      <h2 class="section-title" style="text-align:center">Why Use SLBus?</h2>
+      <p class="section-subtitle" style="text-align:center">Smart features for your daily commute</p>
+      <div class="features-grid">
+        <div class="feature-card">
+          <span class="feature-icon">🔍</span>
+          <h4>Smart Search</h4>
+          <p>Find routes with auto-suggestions as you type</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">⏰</span>
+          <h4>Peak Time Alert</h4>
+          <p>Know when buses are busiest to plan better</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">❤️</span>
+          <h4>Save Favorites</h4>
+          <p>Bookmark your daily routes for quick access</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🌙</span>
+          <h4>Dark Mode</h4>
+          <p>Comfortable viewing any time of day</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📊</span>
+          <h4>Analytics</h4>
+          <p>View travel insights and route statistics</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📱</span>
+          <h4>Mobile Ready</h4>
+          <p>Works perfectly on phones and tablets</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ─── Footer ─────────────────────────────────────────────── -->
+<footer class="footer">
+  <p>🚌 SLBus — Smart Sri Lanka Bus Timetable &nbsp;|&nbsp; Built with ❤️ for Lanka &nbsp;|&nbsp;
+    <a href="pages/admin.html">Admin Panel</a>
+  </p>
+</footer>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/navbar.js"></script>
+<script>
+  // ─── Search Tab Toggle ────────────────────────────────────
+  function switchSearchTab(tab, btn) {
+    document.querySelectorAll('.search-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('routeSearch').style.display = tab === 'route' ? '' : 'none';
+    document.getElementById('busSearch').style.display = tab === 'bus' ? '' : 'none';
+  }
+
+  // ─── Swap Locations ───────────────────────────────────────
+  function swapLocations() {
+    const f = document.getElementById('fromInput');
+    const t = document.getElementById('toInput');
+    [f.value, t.value] = [t.value, f.value];
+  }
+
+  // ─── Search by Route ──────────────────────────────────────
+  function searchByRoute() {
+    const from = document.getElementById('fromInput').value.trim();
+    const to = document.getElementById('toInput').value.trim();
+    if (!from && !to) { Toast.error('Please enter at least one location.'); return; }
+    const params = new URLSearchParams({ from, to });
+    window.location.href = `pages/timetable.html?${params}`;
+  }
+
+  // ─── Search by Bus Number ─────────────────────────────────
+  function searchByBusNumber() {
+    const busNum = document.getElementById('busNumInput').value.trim();
+    if (!busNum) { Toast.error('Please enter a bus number.'); return; }
+    window.location.href = `pages/timetable.html?bus=${encodeURIComponent(busNum)}`;
+  }
+
+  // ─── Allow Enter key ──────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('fromInput')?.addEventListener('keydown', e => e.key === 'Enter' && searchByRoute());
+    document.getElementById('toInput')?.addEventListener('keydown', e => e.key === 'Enter' && searchByRoute());
+    document.getElementById('busNumInput')?.addEventListener('keydown', e => e.key === 'Enter' && searchByBusNumber());
+
+    // Autocomplete
+    const fetchLocations = async (q) => {
+      const res = await RouteAPI.getLocations(q);
+      return res.data || [];
+    };
+    Autocomplete.attach(document.getElementById('fromInput'), fetchLocations);
+    Autocomplete.attach(document.getElementById('toInput'), fetchLocations);
+
+    // Load stats
+    loadStats();
+    // Load popular routes
+    loadPopularRoutes();
+  });
+
+  // ─── Load Stats ───────────────────────────────────────────
+  async function loadStats() {
+    try {
+      const res = await TimetableAPI.getAnalytics();
+      const { summary } = res.data;
+      document.getElementById('statBuses').textContent = summary.total_buses;
+      document.getElementById('statRoutes').textContent = summary.total_routes;
+      document.getElementById('statSchedules').textContent = summary.total_timetables;
+    } catch (e) {
+      // fail silently - stats are cosmetic
+    }
+  }
+
+  // ─── Load Popular Routes ──────────────────────────────────
+  async function loadPopularRoutes() {
+    const container = document.getElementById('popularRoutes');
+    try {
+      const res = await RouteAPI.getAll();
+      const routes = res.data.slice(0, 6);
+
+      if (!routes.length) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">🗺️</div><h3>No routes found</h3></div>`;
+        return;
+      }
+
+      container.innerHTML = routes.map(route => `
+        <a class="route-card fade-in" href="pages/timetable.html?from=${encodeURIComponent(route.start_location)}&to=${encodeURIComponent(route.end_location)}">
+          <div class="route-icon">🚌</div>
+          <div class="route-info">
+            <div class="route-path">
+              <span>${route.start_location}</span>
+              <span class="route-arrow">→</span>
+              <span>${route.end_location}</span>
+            </div>
+            <div class="route-meta">
+              ${route.route_number ? `Route #${route.route_number} &nbsp;·&nbsp;` : ''}
+              ${route.distance_km ? `${route.distance_km} km &nbsp;·&nbsp;` : ''}
+              ${route.bus_count} schedule${route.bus_count !== 1 ? 's' : ''}
+            </div>
+          </div>
+          <div class="route-badges">
+            <span class="badge badge-teal">${route.bus_count} buses</span>
+          </div>
+        </a>
+      `).join('');
+    } catch (e) {
+      const detail = e?.message ? ` (${e.message})` : '';
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">⚠️</div>
+          <h3>Cannot connect to server</h3>
+          <p style="font-size:0.85rem;margin-top:0.5rem">Make sure the backend is running on port 5000${detail}</p>
+        </div>`;
+    }
+  }
+</script>
+</body>
+</html>

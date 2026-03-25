@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — SLBus</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 68px); }
+    .admin-sidebar {
+      background: var(--dark);
+      padding: 1.5rem 0;
+      position: sticky;
+      top: 68px;
+      height: calc(100vh - 68px);
+      overflow-y: auto;
+    }
+    .sidebar-section { padding: 0.5rem 1rem; margin-bottom: 0.25rem; }
+    .sidebar-label { font-size: 0.7rem; font-weight: 700; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 1px; padding: 0.5rem 1.5rem 0.25rem; }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0.65rem 1.5rem; border-radius: 0;
+      color: rgba(255,255,255,0.65); font-size: 0.9rem; font-weight: 500;
+      cursor: pointer; transition: all 0.2s; border: none; background: none;
+      width: 100%; text-align: left; text-decoration: none;
+    }
+    .sidebar-link:hover { background: rgba(255,255,255,0.07); color: white; }
+    .sidebar-link.active { background: rgba(244,128,26,0.15); color: var(--saffron-light); border-right: 3px solid var(--saffron); }
+    .admin-main { padding: 2rem; background: var(--bg); }
+    .admin-section { display: none; }
+    .admin-section.active { display: block; }
+    .table-card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--card-border); overflow: hidden; }
+    .table-actions { padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+    .form-group { margin-bottom: 1rem; }
+    @media (max-width: 768px) {
+      .admin-layout { grid-template-columns: 1fr; }
+      .admin-sidebar { position: static; height: auto; display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.75rem; }
+      .sidebar-link { padding: 0.5rem 0.85rem; border-radius: 8px; width: auto; }
+      .sidebar-label { display: none; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-layout" id="adminLayout" style="display:none">
+  <!-- Sidebar -->
+  <aside class="admin-sidebar">
+    <div class="sidebar-label">Dashboard</div>
+    <button class="sidebar-link active" onclick="showSection('dashboard', this)">📊 Overview</button>
+    <div class="sidebar-label">Manage</div>
+    <button class="sidebar-link" onclick="showSection('users', this)">👥 Users</button>
+    <button class="sidebar-link" onclick="showSection('buses', this)">🚌 Buses</button>
+    <button class="sidebar-link" onclick="showSection('routes', this)">🗺️ Routes</button>
+    <button class="sidebar-link" onclick="showSection('timetables', this)">📅 Timetables</button>
+    <div class="sidebar-label">Account</div>
+    <a href="../index.html" class="sidebar-link">🏠 View Site</a>
+    <button class="sidebar-link" onclick="Auth.logout()">🚪 Logout</button>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="admin-main">
+
+    <!-- ─── Dashboard ──────────────────────────────────────── -->
+    <div class="admin-section active" id="section-dashboard">
+      <h2 style="margin-bottom:0.25rem">Dashboard Overview</h2>
+      <p style="color:var(--text-muted);margin-bottom:2rem">System statistics and insights</p>
+
+      <div class="analytics-grid" id="analyticsCards">
+        <div class="stat-card"><div class="spinner"></div></div>
+      </div>
+
+      <div class="grid-2" style="gap:1.5rem">
+        <div class="card">
+          <div class="card-header"><h3>🏆 Popular Routes</h3></div>
+          <div class="card-body" id="popularRoutesTable"><div class="spinner"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>⏰ Peak Distribution</h3></div>
+          <div class="card-body" id="peakDistTable"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Users ─────────────────────────────────────────── -->
+    <div class="admin-section" id="section-users">
+      <div class="table-card">
+        <div class="table-actions">
+          <h3>👥 Manage Users</h3>
+          <div>
+            <input type="text" id="userSearch" placeholder="Search name or email" style="border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.75rem; width:220px;margin-right:0.6rem">
+            <button class="btn btn-primary btn-sm" onclick="loadUsers()">Search</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="admin-table" id="usersTable">
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+            <tbody id="usersBody"><tr><td colspan="5" style="text-align:center;padding:2rem"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Buses ──────────────────────────────────────────── -->
+    <div class="admin-section" id="section-buses">
+      <div class="table-card">
+        <div class="table-actions">
+          <h3>🚌 Manage Buses</h3>
+          <button class="btn btn-primary" onclick="openBusModal()">+ Add Bus</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="admin-table" id="busesTable">
+            <thead><tr><th>ID</th><th>Bus Number</th><th>Type</th><th>Operator</th><th>AC</th><th>Capacity</th><th>Actions</th></tr></thead>
+            <tbody id="busesBody"><tr><td colspan="7" style="text-align:center;padding:2rem"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Routes ─────────────────────────────────────────── -->
+    <div class="admin-section" id="section-routes">
+      <div class="table-card">
+        <div class="table-actions">
+          <h3>🗺️ Manage Routes</h3>
+          <button class="btn btn-primary" onclick="openRouteModal()">+ Add Route</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="admin-table" id="routesTable">
+            <thead><tr><th>ID</th><th>Route #</th><th>From</th><th>To</th><th>Distance</th><th>Via</th><th>Actions</th></tr></thead>
+            <tbody id="routesBody"><tr><td colspan="7" style="text-align:center;padding:2rem"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Timetables ──────────────────────────────────────── -->
+    <div class="admin-section" id="section-timetables">
+      <div class="table-card">
+        <div class="table-actions">
+          <h3>📅 Manage Timetables</h3>
+          <button class="btn btn-primary" onclick="openTimetableModal()">+ Add Schedule</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="admin-table">
+            <thead><tr><th>ID</th><th>Bus</th><th>Route</th><th>Departure</th><th>Arrival</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="timetablesBody"><tr><td colspan="8" style="text-align:center;padding:2rem"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Not Admin Message -->
+<div id="notAdmin" style="display:none">
+  <div class="empty-state" style="min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center">
+    <div class="empty-icon">🔒</div>
+    <h3>Admin Access Required</h3>
+    <p style="margin-bottom:1.5rem">You must be logged in as an administrator</p>
+    <button class="btn btn-primary btn-lg" onclick="Modal.open('authModal')">Login as Admin</button>
+    <p style="margin-top:0.75rem;font-size:0.82rem;color:var(--text-muted)">Credentials: admin@slbus.lk / Admin@123</p>
+  </div>
+</div>
+
+<!-- Bus Modal -->
+<div class="modal-overlay" id="busModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="busModalTitle">Add Bus</h3>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="busId">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Bus Number *</span>
+            <input type="text" id="busNumber" placeholder="e.g. NB-1001"></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Type *</span>
+            <select id="busType">
+              <option value="normal">Normal</option>
+              <option value="semi-luxury">Semi-Luxury</option>
+              <option value="luxury">Luxury</option>
+              <option value="expressway">Expressway</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Operator</span>
+            <input type="text" id="busOperator" placeholder="e.g. SLTB"></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Capacity</span>
+            <input type="number" id="busCapacity" placeholder="50" min="1" max="200"></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer">
+          <input type="checkbox" id="busAC" style="width:18px;height:18px">
+          <span>Air Conditioned (AC)</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Modal.closeAll()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBus()">Save Bus</button>
+    </div>
+  </div>
+</div>
+
+<!-- Route Modal -->
+<div class="modal-overlay" id="routeModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="routeModalTitle">Add Route</h3>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="routeId">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Route Number</span>
+            <input type="text" id="routeNumber" placeholder="e.g. 100"></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Distance (km)</span>
+            <input type="number" id="routeDistance" placeholder="e.g. 116" step="0.1"></label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">From *</span>
+            <input type="text" id="routeFrom" placeholder="Start location"></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">To *</span>
+            <input type="text" id="routeTo" placeholder="End location"></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Via (stops, comma-separated)</span>
+          <input type="text" id="routeVia" placeholder="e.g. Kadawatha, Kegalle, Mawanella"></label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Modal.closeAll()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRoute()">Save Route</button>
+    </div>
+  </div>
+</div>
+
+<!-- Timetable Modal -->
+<div class="modal-overlay" id="timetableModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="ttModalTitle">Add Schedule</h3>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="ttId">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Bus *</span>
+            <select id="ttBus"><option value="">Select bus…</option></select></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Route *</span>
+            <select id="ttRoute"><option value="">Select route…</option></select></label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Departure Time *</span>
+            <input type="time" id="ttDeparture"></label>
+        </div>
+        <div class="form-group">
+          <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Arrival Time *</span>
+            <input type="time" id="ttArrival"></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-group"><span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase">Days of Operation</span>
+          <select id="ttDays">
+            <option value="Mon,Tue,Wed,Thu,Fri,Sat,Sun">Daily (All days)</option>
+            <option value="Mon,Tue,Wed,Thu,Fri">Weekdays only</option>
+            <option value="Sat,Sun">Weekends only</option>
+            <option value="Mon,Tue,Wed,Thu,Fri,Sat">Mon–Sat</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Modal.closeAll()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTimetable()">Save Schedule</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/navbar.js"></script>
+<script>
+  // ─── Guard Admin Access ───────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!Auth.isLoggedIn() || !Auth.isAdmin()) {
+      document.getElementById('notAdmin').style.display = '';
+    } else {
+      document.getElementById('adminLayout').style.display = 'grid';
+      loadDashboard();
+      loadUsers();
+      loadBuses();
+      loadRoutes();
+      loadTimetables();
+    }
+  });
+
+  function onAuthChange() {
+    if (Auth.isLoggedIn() && Auth.isAdmin()) {
+      document.getElementById('notAdmin').style.display = 'none';
+      document.getElementById('adminLayout').style.display = 'grid';
+      loadDashboard(); loadUsers(); loadBuses(); loadRoutes(); loadTimetables();
+    }
+  }
+
+  // ─── Section Navigation ───────────────────────────────────
+  function showSection(name, btn) {
+    document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+    document.getElementById(`section-${name}`).classList.add('active');
+    document.querySelectorAll('.sidebar-link').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  // ─── Dashboard ────────────────────────────────────────────
+  async function loadDashboard() {
+    try {
+      const res = await TimetableAPI.getAnalytics();
+      const { summary, buses_by_type, popular_routes, peak_distribution } = res.data;
+
+      document.getElementById('analyticsCards').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-card-icon teal">🚌</div>
+          <div><div class="stat-card-num">${summary.total_buses}</div><div class="stat-card-label">Total Buses</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon saffron">🗺️</div>
+          <div><div class="stat-card-num">${summary.total_routes}</div><div class="stat-card-label">Routes</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon blue">📅</div>
+          <div><div class="stat-card-num">${summary.total_timetables}</div><div class="stat-card-label">Active Schedules</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-icon green">👥</div>
+          <div><div class="stat-card-num">${summary.total_users}</div><div class="stat-card-label">Users</div></div>
+        </div>`;
+
+      document.getElementById('popularRoutesTable').innerHTML = popular_routes.map(r => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border)">
+          <span>${r.start_location} → ${r.end_location}</span>
+          <span class="badge badge-teal">${r.schedule_count} schedules</span>
+        </div>`).join('') || '<p style="color:var(--text-muted)">No data</p>';
+
+      document.getElementById('peakDistTable').innerHTML = peak_distribution.map(p => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border)">
+          <span>${p.period}</span>
+          <span class="badge ${p.period.includes('Peak') ? 'badge-saffron' : 'badge-success'}">${p.count} buses</span>
+        </div>`).join('') || '<p style="color:var(--text-muted)">No data</p>';
+    } catch (e) {
+      document.getElementById('analyticsCards').innerHTML = `<p style="color:var(--danger)">Failed to load analytics: ${e.message}</p>`;
+    }
+  }
+
+  // ─── Users ───────────────────────────────────────────────
+  async function loadUsers() {
+    try {
+      const search = document.getElementById('userSearch').value.trim();
+      const res = await UserAPI.getAll({ search });
+      const rows = res.data;
+      document.getElementById('usersBody').innerHTML = rows.map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.name}</td>
+          <td>${u.email}</td>
+          <td>${u.role}</td>
+          <td>${new Date(u.created_at).toLocaleDateString()}</td>
+        </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:2rem">No users found</td></tr>';
+    } catch (e) {
+      document.getElementById('usersBody').innerHTML = `<tr><td colspan="5" style="color:var(--danger);padding:1rem">${e.message}</td></tr>`;
+    }
+  }
+
+  // ─── Buses CRUD ───────────────────────────────────────────
+  let busesList = [];
+  async function loadBuses() {
+    try {
+      const res = await BusAPI.getAll();
+      busesList = res.data;
+      document.getElementById('busesBody').innerHTML = busesList.map(b => `
+        <tr>
+          <td>${b.id}</td>
+          <td><strong>${b.bus_number}</strong></td>
+          <td><span class="badge ${Format.busTypeBadgeClass(b.type)}">${Format.busType(b.type)}</span></td>
+          <td>${b.operator || '—'}</td>
+          <td>${b.ac ? '❄️ AC' : '—'}</td>
+          <td>${b.capacity}</td>
+          <td>
+            <div style="display:flex;gap:0.5rem">
+              <button class="btn btn-outline btn-sm" onclick="editBus(${b.id})">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteBus(${b.id})">Delete</button>
+            </div>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:2rem">No buses</td></tr>';
+    } catch(e) { document.getElementById('busesBody').innerHTML = `<tr><td colspan="7" style="color:var(--danger);padding:1rem">${e.message}</td></tr>`; }
+  }
+
+  function openBusModal(bus = null) {
+    document.getElementById('busId').value = bus?.id || '';
+    document.getElementById('busNumber').value = bus?.bus_number || '';
+    document.getElementById('busType').value = bus?.type || 'normal';
+    document.getElementById('busOperator').value = bus?.operator || '';
+    document.getElementById('busCapacity').value = bus?.capacity || 50;
+    document.getElementById('busAC').checked = !!bus?.ac;
+    document.getElementById('busModalTitle').textContent = bus ? 'Edit Bus' : 'Add Bus';
+    Modal.open('busModal');
+  }
+
+  function editBus(id) { openBusModal(busesList.find(b => b.id === id)); }
+
+  async function saveBus() {
+    const id = document.getElementById('busId').value;
+    const data = {
+      bus_number: document.getElementById('busNumber').value,
+      type: document.getElementById('busType').value,
+      operator: document.getElementById('busOperator').value,
+      capacity: document.getElementById('busCapacity').value,
+      ac: document.getElementById('busAC').checked,
+    };
+    try {
+      if (id) await BusAPI.update(id, data);
+      else await BusAPI.create(data);
+      Toast.success(`Bus ${id ? 'updated' : 'created'} ✅`);
+      Modal.closeAll();
+      loadBuses();
+    } catch (e) { Toast.error(e.message); }
+  }
+
+  async function deleteBus(id) {
+    if (!confirm('Delete this bus and all its schedules?')) return;
+    try {
+      await BusAPI.delete(id);
+      Toast.success('Bus deleted');
+      loadBuses();
+    } catch(e) { Toast.error(e.message); }
+  }
+
+  // ─── Routes CRUD ──────────────────────────────────────────
+  let routesList = [];
+  async function loadRoutes() {
+    try {
+      const res = await RouteAPI.getAll();
+      routesList = res.data;
+      document.getElementById('routesBody').innerHTML = routesList.map(r => `
+        <tr>
+          <td>${r.id}</td>
+          <td>${r.route_number || '—'}</td>
+          <td><strong>${r.start_location}</strong></td>
+          <td><strong>${r.end_location}</strong></td>
+          <td>${r.distance_km ? `${r.distance_km} km` : '—'}</td>
+          <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.via || '—'}</td>
+          <td>
+            <div style="display:flex;gap:0.5rem">
+              <button class="btn btn-outline btn-sm" onclick="editRoute(${r.id})">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteRoute(${r.id})">Delete</button>
+            </div>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:2rem">No routes</td></tr>';
+    } catch(e) { document.getElementById('routesBody').innerHTML = `<tr><td colspan="7" style="color:var(--danger);padding:1rem">${e.message}</td></tr>`; }
+  }
+
+  function openRouteModal(route = null) {
+    document.getElementById('routeId').value = route?.id || '';
+    document.getElementById('routeNumber').value = route?.route_number || '';
+    document.getElementById('routeFrom').value = route?.start_location || '';
+    document.getElementById('routeTo').value = route?.end_location || '';
+    document.getElementById('routeDistance').value = route?.distance_km || '';
+    document.getElementById('routeVia').value = route?.via || '';
+    document.getElementById('routeModalTitle').textContent = route ? 'Edit Route' : 'Add Route';
+    Modal.open('routeModal');
+  }
+
+  function editRoute(id) { openRouteModal(routesList.find(r => r.id === id)); }
+
+  async function saveRoute() {
+    const id = document.getElementById('routeId').value;
+    const data = {
+      route_number: document.getElementById('routeNumber').value,
+      start_location: document.getElementById('routeFrom').value,
+      end_location: document.getElementById('routeTo').value,
+      distance_km: document.getElementById('routeDistance').value || null,
+      via: document.getElementById('routeVia').value,
+    };
+    try {
+      if (id) await RouteAPI.update(id, data);
+      else await RouteAPI.create(data);
+      Toast.success(`Route ${id ? 'updated' : 'created'} ✅`);
+      Modal.closeAll();
+      loadRoutes();
+    } catch (e) { Toast.error(e.message); }
+  }
+
+  async function deleteRoute(id) {
+    if (!confirm('Delete this route and all its schedules?')) return;
+    try {
+      await RouteAPI.delete(id);
+      Toast.success('Route deleted');
+      loadRoutes();
+    } catch(e) { Toast.error(e.message); }
+  }
+
+  // ─── Timetables CRUD ──────────────────────────────────────
+  async function loadTimetables() {
+    try {
+      const res = await TimetableAPI.getAll();
+      const rows = res.data;
+      document.getElementById('timetablesBody').innerHTML = rows.map(t => `
+        <tr>
+          <td>${t.id}</td>
+          <td><strong>${t.bus_number}</strong></td>
+          <td>${t.start_location} → ${t.end_location}</td>
+          <td style="font-weight:700;color:var(--teal)">${Format.time(t.departure_time)}</td>
+          <td style="font-weight:700;color:var(--teal)">${Format.time(t.arrival_time)}</td>
+          <td>${Format.daysShort(t.days_of_operation)}</td>
+          <td><span class="badge ${t.is_active ? 'badge-success' : 'badge-danger'}">${t.is_active ? 'Active' : 'Inactive'}</span></td>
+          <td>
+            <div style="display:flex;gap:0.5rem">
+              <button class="btn btn-danger btn-sm" onclick="deleteTimetable(${t.id})">Delete</button>
+            </div>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:2rem">No schedules</td></tr>';
+    } catch(e) { document.getElementById('timetablesBody').innerHTML = `<tr><td colspan="8" style="color:var(--danger);padding:1rem">${e.message}</td></tr>`; }
+  }
+
+  async function openTimetableModal() {
+    // Populate bus and route dropdowns
+    try {
+      const [busRes, routeRes] = await Promise.all([BusAPI.getAll(), RouteAPI.getAll()]);
+      document.getElementById('ttBus').innerHTML = `<option value="">Select bus…</option>` +
+        busRes.data.map(b => `<option value="${b.id}">${b.bus_number} (${b.type})</option>`).join('');
+      document.getElementById('ttRoute').innerHTML = `<option value="">Select route…</option>` +
+        routeRes.data.map(r => `<option value="${r.id}">${r.start_location} → ${r.end_location}</option>`).join('');
+    } catch(e) {}
+    document.getElementById('ttId').value = '';
+    document.getElementById('ttModalTitle').textContent = 'Add Schedule';
+    Modal.open('timetableModal');
+  }
+
+  async function saveTimetable() {
+    const data = {
+      bus_id: document.getElementById('ttBus').value,
+      route_id: document.getElementById('ttRoute').value,
+      departure_time: document.getElementById('ttDeparture').value,
+      arrival_time: document.getElementById('ttArrival').value,
+      days_of_operation: document.getElementById('ttDays').value,
+    };
+    if (!data.bus_id || !data.route_id || !data.departure_time || !data.arrival_time) {
+      Toast.error('Please fill all required fields.'); return;
+    }
+    try {
+      await TimetableAPI.create(data);
+      Toast.success('Schedule created ✅');
+      Modal.closeAll();
+      loadTimetables();
+    } catch (e) { Toast.error(e.message); }
+  }
+
+  async function deleteTimetable(id) {
+    if (!confirm('Delete this schedule?')) return;
+    try {
+      await TimetableAPI.delete(id);
+      Toast.success('Schedule deleted');
+      loadTimetables();
+    } catch(e) { Toast.error(e.message); }
+  }
+</script>
+</body>
+</html>
