@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Bookings — SLBus</title>
+
+    <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+    <main class="container" style="padding:40px 0;">
+        <h1 class="section-title">My Bookings</h1>
+
+        <div class="card" style="padding:30px; overflow-x:auto;">
+            <table style="
+                width:100%;
+                border-collapse:collapse;
+                color:white;
+                min-width:900px;
+            ">
+                <thead>
+                    <tr style="
+                        background:linear-gradient(90deg,#2563eb,#06b6d4);
+                    ">
+                        <th style="padding:18px; text-align:left;">Reference</th>
+                        <th style="padding:18px; text-align:left;">Route</th>
+                        <th style="padding:18px; text-align:left;">Seat</th>
+                        <th style="padding:18px; text-align:left;">Fare</th>
+                        <th style="padding:18px; text-align:left;">Status</th>
+                        <th style="padding:18px; text-align:left;">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="bookingsBody" style="line-height:70px;"></tbody>
+            </table>
+        </div>
+        
+    </main>
+
+    <script src="../js/auth.js"></script>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/my-bookings.js"></script>
+
+</body>
+</html>

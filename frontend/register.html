@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — SLBus</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<main>
+  <section class="hero-premium" style="min-height:100vh;">
+    <div
+      class="container"
+      style="
+        display:flex;
+        justify-content:center;
+        align-items:center;
+        min-height:100vh;
+      "
+    >
+      <div
+        class="auth-modal-shell"
+        style="
+          width:min(100%,1000px);
+          display:grid;
+          grid-template-columns:1fr 1fr;
+          overflow:hidden;
+        "
+      >
+
+        <!-- LEFT -->
+        <div
+          style="
+            padding:56px;
+            background:
+              radial-gradient(circle at top right, rgba(6,182,212,0.2), transparent 40%),
+              linear-gradient(135deg,#0b1220,#111827);
+            color:white;
+          "
+        >
+          <div
+            style="
+              display:inline-block;
+              padding:10px 14px;
+              border-radius:999px;
+              background:rgba(255,255,255,0.08);
+              margin-bottom:20px;
+              font-weight:700;
+            "
+          >
+            Join SLBus
+          </div>
+
+          <h1
+            style="
+              font-size:2.6rem;
+              font-weight:800;
+              line-height:1.1;
+            "
+          >
+            Create Your Travel Account
+          </h1>
+
+          <p
+            style="
+              margin-top:18px;
+              color:rgba(255,255,255,0.75);
+              font-size:1.05rem;
+            "
+          >
+            Save favorite routes, manage bookings,
+            and enjoy a smarter Sri Lankan travel experience.
+          </p>
+
+          <div
+            style="
+              margin-top:32px;
+              display:grid;
+              gap:16px;
+            "
+          >
+            <div>✓ Save favorite routes instantly</div>
+            <div>✓ Faster bus booking</div>
+            <div>✓ Personalized travel access</div>
+            <div>✓ Secure account management</div>
+          </div>
+        </div>
+
+        <!-- RIGHT -->
+        <div
+          style="
+            padding:50px;
+            background:var(--surface);
+          "
+        >
+          <div style="margin-bottom:28px;">
+            <h2 style="font-size:2rem;font-weight:800;">
+              Register
+            </h2>
+
+            <p style="color:var(--text-muted);margin-top:8px;">
+              Create your SLBus account
+            </p>
+          </div>
+
+          <form id="registerPageForm">
+
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" id="fullName" required />
+            </div>
+
+            <div class="form-group">
+              <label>Email Address</label>
+              <input type="email" id="email" required />
+            </div>
+
+            <!-- PASSWORD -->
+            <div class="form-group">
+              <label>Password</label>
+
+              <div style="position:relative;">
+                <input
+                  type="password"
+                  id="password"
+                  required
+                  style="
+                    width:100%;
+                    padding-right:60px;
+                    box-sizing:border-box;
+                  "
+                />
+
+                <button
+                  type="button"
+                  onclick="togglePassword('password', this)"
+                  style="
+                    position:absolute;
+                    right:16px;
+                    top:50%;
+                    transform:translateY(-50%);
+                    border:none;
+                    background:transparent;
+                    cursor:pointer;
+                    font-size:20px;
+                    z-index:10;
+                  "
+                >
+                  👁️
+                </button>
+              </div>
+            </div>
+
+            <!-- CONFIRM PASSWORD -->
+            <div class="form-group">
+              <label>Confirm Password</label>
+
+              <div style="position:relative;">
+                <input
+                  type="password"
+                  id="confirmPassword"
+                  required
+                  style="
+                    width:100%;
+                    padding-right:60px;
+                    box-sizing:border-box;
+                  "
+                />
+
+                <button
+                  type="button"
+                  onclick="togglePassword('confirmPassword', this)"
+                  style="
+                    position:absolute;
+                    right:16px;
+                    top:50%;
+                    transform:translateY(-50%);
+                    border:none;
+                    background:transparent;
+                    cursor:pointer;
+                    font-size:20px;
+                    z-index:10;
+                  "
+                >
+                  👁️
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-primary btn-full"
+              style="margin-top:10px;"
+            >
+              Create Account
+            </button>
+
+          </form>
+
+          <p
+            style="
+              margin-top:20px;
+              text-align:center;
+              color:var(--text-muted);
+            "
+          >
+            Already have an account?
+
+            <a
+              href="index.html"
+              style="
+                color:var(--primary);
+                font-weight:700;
+              "
+            >
+              Login
+            </a>
+          </p>
+
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/alerts.js"></script>
+
+<script>
+function togglePassword(inputId, btn) {
+  const input = document.getElementById(inputId);
+
+  if (!input) return;
+
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.innerHTML = '🙈';
+  } else {
+    input.type = 'password';
+    btn.innerHTML = '👁️';
+  }
+}
+
+document
+  .getElementById('registerPageForm')
+  .addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById('fullName').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const confirm = document.getElementById('confirmPassword').value;
+
+    if (password !== confirm) {
+      Toast.warning('Passwords do not match');
+      return;
+    }
+
+    try {
+      await Auth.register({
+        name,
+        email,
+        password
+      });
+
+      Toast.success('Account created successfully');
+
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 1200);
+
+    } catch (err) {
+      Toast.error(err.message || 'Registration failed');
+    }
+  });
+</script>
+
+<style>
+@media (max-width: 900px) {
+  .auth-modal-shell {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+
+</body>
+</html>

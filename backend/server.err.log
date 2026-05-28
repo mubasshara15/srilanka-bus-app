@@ -1,0 +1,10 @@
+Get users error: Error: Incorrect arguments to mysqld_stmt_execute
+    at PromisePool.execute (C:\Users\hp\Desktop\Projects\srilanka-bus-app\backend\node_modules\mysql2\lib\promise\pool.js:54:22)
+    at getUsers (C:\Users\hp\Desktop\Projects\srilanka-bus-app\backend\controllers\userController.js:26:31)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5) {
+  code: 'ER_WRONG_ARGUMENTS',
+  errno: 1210,
+  sql: 'SELECT id, name, email, role, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?',
+  sqlState: 'HY000',
+  sqlMessage: 'Incorrect arguments to mysqld_stmt_execute'
+}

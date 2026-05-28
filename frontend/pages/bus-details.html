@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Details — SLBus</title>
+
+    <link rel="stylesheet" href="/css/style.css">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        defer>
+    </script>
+</head>
+<body>
+
+<header id="navbar"></header>
+
+<section class="bus-details-section">
+    <div class="container">
+
+        <h1 id="busTitle">Bus Details</h1>
+
+        <div class="bus-details-grid">
+
+            <div class="bus-info-card">
+                <h3>Bus Information</h3>
+
+                <div id="busInfo"></div>
+
+                <button id="bookBtn" class="btn btn-primary">
+                    Book This Bus
+                </button>
+            </div>
+
+            <div class="route-map-card">
+                <h3>Travel Route</h3>
+                <div id="busRouteMap"></div>
+            </div>
+
+        </div>
+
+        <div class="stops-card">
+            <h3>Stops</h3>
+            <div id="busStops"></div>
+        </div>
+
+    </div>
+</section>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+<script src="/js/bus-details.js"></script>
+
+</body>
+</html>

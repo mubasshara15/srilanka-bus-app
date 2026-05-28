@@ -3,100 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>All Routes — SLBus</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
-  <link rel="stylesheet" href="../css/style.css" />
+  <title>Routes — SLBus</title>
+
+  <link rel="stylesheet" href="/css/style.css">
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    defer
+  ></script>
 </head>
+
 <body>
 
 <main>
-  <div class="page-header">
-    <div class="container">
-      <div class="breadcrumb"><a href="../index.html">Home</a> › Routes</div>
-      <h1>🗺️ All Routes</h1>
-      <p>Browse all available bus routes across Sri Lanka</p>
-    </div>
-  </div>
+<section class="section">
+  <div class="container">
 
-  <div class="container" style="padding-bottom:3rem">
-    <!-- Search -->
-    <div style="margin-bottom:1.5rem;max-width:400px">
-      <div class="form-group">
-        <label>Search Routes</label>
-        <input type="text" id="routeSearch" placeholder="e.g. Colombo, Kandy, Route 100…"
-          oninput="filterRoutes(this.value)" style="background:var(--surface);border-color:var(--border)"/>
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker">Route Explorer</span>
+        <h2>Discover Bus Routes</h2>
+        <p>Explore routes across Sri Lanka visually</p>
       </div>
     </div>
 
-    <div id="routesContainer">
-      <div class="loading-overlay"><div class="spinner"></div><span>Loading routes…</span></div>
+    <div class="premium-search" style="margin-bottom:32px;">
+      <div
+        class="search-grid"
+        style="
+          display:grid;
+          grid-template-columns:repeat(3,1fr);
+          gap:16px;
+        "
+      >
+        <div class="form-group">
+          <label>From</label>
+          <input
+            type="text"
+            id="fromRoute"
+            placeholder="Departure city"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>To</label>
+          <input
+            type="text"
+            id="toRoute"
+            placeholder="Destination city"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <button
+            class="btn btn-primary btn-full"
+            onclick="searchRoutes()"
+          >
+            Search Routes
+          </button>
+        </div>
+      </div>
     </div>
+
+    <div class="map-shell" style="margin-bottom:40px;">
+      <div id="routesMap"></div>
+    </div>
+
+    <div id="routesContainer" class="routes-grid"></div>
+
   </div>
+</section>
 </main>
 
-<footer class="footer">
-  <p>🚌 SLBus | <a href="../index.html">← Home</a></p>
+<footer class="premium-footer">
+  <div class="container">
+
+    <div class="footer-grid">
+
+      <div>
+        <h3>SLBus</h3>
+        <p>
+          Premium Sri Lankan route discovery and bus booking platform.
+        </p>
+      </div>
+
+      <div>
+        <h4>Navigation</h4>
+        <div class="footer-links-column">
+          <a href="../index.html">Home</a>
+          <a href="timetable.html">Timetable</a>
+          <a href="favorites.html">Favorites</a>
+        </div>
+      </div>
+
+      <div>
+        <h4>Services</h4>
+        <div class="footer-links-column">
+          <a href="#">Route Finder</a>
+          <a href="#">Bus Booking</a>
+          <a href="#">Live Maps</a>
+        </div>
+      </div>
+
+      <div>
+        <h4>Support</h4>
+        <div class="footer-links-column">
+          <a href="#">Help Center</a>
+          <a href="#">Contact</a>
+          <a href="#">Terms</a>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer-bottom">
+      © 2026 SLBus. All rights reserved.
+    </div>
+
+  </div>
 </footer>
 
-<script src="../js/api.js"></script>
-<script src="../js/app.js"></script>
-<script src="../js/navbar.js"></script>
-<script>
-  let allRoutes = [];
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/alerts.js"></script>
+<script src="/js/navbar.js"></script>
+<script src="/js/routes.js"></script>
 
-  document.addEventListener('DOMContentLoaded', async () => {
-    try {
-      const res = await RouteAPI.getAll();
-      allRoutes = res.data;
-      renderRoutes(allRoutes);
-    } catch (e) {
-      document.getElementById('routesContainer').innerHTML = `
-        <div class="empty-state"><div class="empty-icon">⚠️</div><h3>Failed to load routes</h3><p>${e.message}</p></div>`;
-    }
-  });
-
-  function filterRoutes(q) {
-    const filtered = allRoutes.filter(r =>
-      !q || r.start_location.toLowerCase().includes(q.toLowerCase())
-         || r.end_location.toLowerCase().includes(q.toLowerCase())
-         || (r.route_number || '').includes(q)
-         || (r.via || '').toLowerCase().includes(q.toLowerCase())
-    );
-    renderRoutes(filtered);
-  }
-
-  function renderRoutes(routes) {
-    const c = document.getElementById('routesContainer');
-    if (!routes.length) {
-      c.innerHTML = `<div class="empty-state"><div class="empty-icon">🗺️</div><h3>No routes found</h3></div>`;
-      return;
-    }
-    c.innerHTML = `
-      <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:1rem">${routes.length} routes found</p>
-      <div class="routes-grid">
-        ${routes.map(r => `
-          <a class="route-card fade-in" href="route-detail.html?id=${r.id}">
-            <div class="route-icon">🚌</div>
-            <div class="route-info">
-              <div class="route-path">
-                <span>${r.start_location}</span>
-                <span class="route-arrow">→</span>
-                <span>${r.end_location}</span>
-              </div>
-              <div class="route-meta">
-                ${r.route_number ? `#${r.route_number} &nbsp;·&nbsp;` : ''}
-                ${r.distance_km ? `${r.distance_km} km &nbsp;·&nbsp;` : ''}
-                ${r.via ? `via ${r.via.split(',')[0]}… &nbsp;·&nbsp;` : ''}
-                ${r.bus_count} bus${r.bus_count !== 1 ? 'es' : ''}
-              </div>
-            </div>
-            <div>
-              <span class="badge badge-teal">${r.bus_count}</span>
-            </div>
-          </a>
-        `).join('')}
-      </div>`;
-  }
-</script>
 </body>
 </html>

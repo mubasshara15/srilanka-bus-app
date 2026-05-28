@@ -3,116 +3,279 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Favorites — SLBus</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <title>Favorites — SLBus</title>
   <link rel="stylesheet" href="../css/style.css" />
 </head>
 <body>
 
-<main>
-  <div class="page-header">
-    <div class="container">
-      <div class="breadcrumb"><a href="../index.html">Home</a> › Favorites</div>
-      <h1>❤️ My Favorite Routes</h1>
-      <p>Your saved routes for quick access</p>
-    </div>
-  </div>
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal-shell" style="width:min(100%,980px);display:grid;grid-template-columns:1fr 1fr;overflow:hidden;position:relative;">
+    <button class="auth-close" onclick="Modal.close('authModal')">×</button>
 
-  <div class="container" style="padding-bottom:3rem">
-    <div id="favContent">
-      <div class="loading-overlay"><div class="spinner"></div><span>Loading favorites…</span></div>
+    <div style="
+      padding:48px;
+      background:
+        radial-gradient(circle at top right, rgba(6,182,212,0.2), transparent 40%),
+        linear-gradient(135deg,#0b1220,#111827);
+      color:white;
+    ">
+      <div style="
+        display:inline-block;
+        padding:10px 14px;
+        border-radius:999px;
+        background:rgba(255,255,255,0.08);
+        margin-bottom:20px;
+        font-weight:700;
+      ">
+        SLBus Access
+      </div>
+
+      <h2 style="font-size:2rem;font-weight:800;">Your Saved Routes</h2>
+
+      <p style="margin-top:16px;color:rgba(255,255,255,0.75);">
+        Sign in to save routes and access them instantly anytime.
+      </p>
+    </div>
+
+    <div style="padding:40px;">
+      <div class="auth-tabs" style="display:flex;gap:10px;margin-bottom:24px;">
+        <button id="loginTab" class="search-tab active" onclick="switchAuthTab('login')">
+          Login
+        </button>
+
+        <button id="registerTab" class="search-tab" onclick="switchAuthTab('register')">
+          Register
+        </button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Login
+        </button>
+      </form>
+
+      <form id="registerForm" style="display:none;">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="registerName" required />
+        </div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="registerEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="registerPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Create Account
+        </button>
+      </form>
     </div>
   </div>
+</div>
+
+<main>
+  <section class="section" style="padding-top:40px;">
+    <div class="container">
+
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">Saved Routes</span>
+          <h2>My Favorites</h2>
+          <p>Your quick access transport routes</p>
+        </div>
+      </div>
+
+      <div id="favContent">
+        <div class="routes-grid">
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-circle"></div>
+            <div class="skeleton skeleton-line long"></div>
+            <div class="skeleton skeleton-line medium"></div>
+            <div class="skeleton skeleton-line short"></div>
+          </div>
+
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-circle"></div>
+            <div class="skeleton skeleton-line long"></div>
+            <div class="skeleton skeleton-line medium"></div>
+            <div class="skeleton skeleton-line short"></div>
+          </div>
+
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-circle"></div>
+            <div class="skeleton skeleton-line long"></div>
+            <div class="skeleton skeleton-line medium"></div>
+            <div class="skeleton skeleton-line short"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
 </main>
 
-<footer class="footer">
-  <p>🚌 SLBus | <a href="../index.html">← Home</a></p>
+<footer class="premium-footer">
+  <div class="container footer-shell">
+    <div>
+      <h3>SLBus</h3>
+      <p>Smart transport for Sri Lanka.</p>
+    </div>
+
+    <div class="footer-links">
+      <a href="../index.html">Home</a>
+      <a href="routes.html">Routes</a>
+      <a href="timetable.html">Timetable</a>
+    </div>
+  </div>
 </footer>
 
 <script src="../js/api.js"></script>
 <script src="../js/app.js"></script>
+<script src="../js/alerts.js"></script>
 <script src="../js/navbar.js"></script>
+
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    if (!Auth.isLoggedIn()) {
-      document.getElementById('favContent').innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🔑</div>
-          <h3>Login Required</h3>
-          <p style="margin-bottom:1.5rem">Please login to view your saved routes</p>
-          <button class="btn btn-primary btn-lg" onclick="Modal.open('authModal')">Login / Register</button>
-        </div>`;
-      return;
-    }
-    loadFavorites();
-  });
+document.addEventListener('DOMContentLoaded', () => {
+  if (!Auth.isLoggedIn()) {
+    showLoginRequired();
+    return;
+  }
 
-  async function loadFavorites() {
-    const container = document.getElementById('favContent');
-    try {
-      const res = await FavoriteAPI.getAll();
-      const favs = res.data;
+  loadFavorites();
+});
 
-      if (!favs.length) {
-        container.innerHTML = `
-          <div class="empty-state">
-            <div class="empty-icon">❤️</div>
-            <h3>No saved routes yet</h3>
-            <p style="margin-bottom:1.5rem">Search for routes and tap the heart icon to save them here</p>
-            <a href="timetable.html" class="btn btn-primary btn-lg">Search Buses</a>
-          </div>`;
-        return;
-      }
+function showLoginRequired() {
+  favContent.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-state-icon">🔐</div>
+      <h3>Login Required</h3>
+      <p>Please login to view your saved favorite routes.</p>
 
-      container.innerHTML = `
-        <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:1.25rem">${favs.length} saved route${favs.length !== 1 ? 's' : ''}</p>
-        <div class="routes-grid">
-          ${favs.map(f => `
-            <div class="route-card fade-in" style="position:relative">
-              <div class="route-icon">❤️</div>
-              <div class="route-info" style="flex:1">
-                <div class="route-path">
-                  <a href="route-detail.html?id=${f.route_id}" style="color:inherit;text-decoration:none">
-                    <span>${f.start_location}</span>
-                    <span class="route-arrow"> → </span>
-                    <span>${f.end_location}</span>
-                  </a>
-                </div>
-                <div class="route-meta">
-                  ${f.route_number ? `Route #${f.route_number} &nbsp;·&nbsp;` : ''}
-                  ${f.distance_km ? `${f.distance_km} km &nbsp;·&nbsp;` : ''}
-                  ${f.bus_count} schedule${f.bus_count !== 1 ? 's' : ''}
-                  &nbsp;·&nbsp; Saved ${new Date(f.created_at).toLocaleDateString()}
-                </div>
+      <button
+        class="btn btn-primary"
+        style="margin-top:20px;"
+        onclick="Modal.open('authModal')"
+      >
+        Login
+      </button>
+    </div>
+  `;
+}
+
+async function loadFavorites() {
+  try {
+    const res = await FavoriteAPI.getAll();
+    const favorites = res?.data || [];
+
+    renderFavorites(favorites);
+
+  } catch {
+    showEmptyState(
+      'favContent',
+      '⚠️',
+      'Unable to load favorites',
+      'Please try again later.'
+    );
+  }
+}
+
+function renderFavorites(favorites) {
+  if (!favorites.length) {
+    favContent.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">🚌</div>
+        <h3>No Favorite Routes</h3>
+        <p>You haven't saved any routes yet.</p>
+
+        <a
+          href="routes.html"
+          class="btn btn-primary"
+          style="margin-top:20px;"
+        >
+          Explore Routes
+        </a>
+      </div>
+    `;
+    return;
+  }
+
+  favContent.innerHTML = `
+    <div class="routes-grid">
+      ${favorites.map(fav => `
+        <div class="route-card">
+
+          <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;">
+
+            <div>
+              <div style="font-size:1.15rem;font-weight:800;">
+                ${fav.start_location} → ${fav.end_location}
               </div>
-              <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:flex-end">
-                <a href="timetable.html?from=${encodeURIComponent(f.start_location)}&to=${encodeURIComponent(f.end_location)}"
-                   class="btn btn-outline btn-sm">View</a>
-                <button class="btn btn-danger btn-sm" onclick="removeFav(${f.route_id}, this.closest('.route-card'))">Remove</button>
+
+              <div style="margin-top:10px;color:var(--text-muted);">
+                Route #${fav.route_number || 'N/A'}
+              </div>
+
+              <div style="margin-top:10px;">
+                ${fav.distance_km || '--'} km
               </div>
             </div>
-          `).join('')}
-        </div>`;
-    } catch (e) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Error loading favorites</h3><p>${e.message}</p></div>`;
-    }
-  }
 
-  async function removeFav(routeId, card) {
-    try {
-      await FavoriteAPI.remove(routeId);
-      card.style.opacity = '0';
-      card.style.transform = 'scale(0.95)';
-      card.style.transition = '0.3s';
-      setTimeout(() => { card.remove(); }, 300);
-      Toast.info('Removed from favorites');
-    } catch (e) {
-      Toast.error(e.message);
-    }
-  }
+            <button
+              class="btn"
+              onclick="removeFavorite(${fav.route_id})"
+              style="
+                background:var(--danger);
+                color:white;
+                padding:10px 14px;
+              "
+            >
+              Remove
+            </button>
 
-  // Re-load when auth changes
-  function onAuthChange() { loadFavorites(); }
+          </div>
+
+          <a
+            href="timetable.html?from=${encodeURIComponent(fav.start_location)}&to=${encodeURIComponent(fav.end_location)}"
+            class="btn btn-primary btn-full"
+            style="margin-top:20px;"
+          >
+            View Timetable
+          </a>
+
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+async function removeFavorite(routeId) {
+  try {
+    await FavoriteAPI.remove(routeId);
+
+    Toast.success('Removed from favorites');
+    loadFavorites();
+
+  } catch (err) {
+    Toast.error(err.message || 'Failed to remove route');
+  }
+}
 </script>
+
 </body>
 </html>

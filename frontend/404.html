@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found | SLBus</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<main>
+  <section class="hero-premium" style="min-height:100vh;">
+    <div class="container" style="
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+    ">
+
+      <div class="route-card" style="
+        max-width:720px;
+        width:100%;
+        text-align:center;
+        padding:60px 50px;
+      ">
+
+        <div style="
+          width:120px;
+          height:120px;
+          margin:0 auto 28px;
+          border-radius:30px;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          font-size:3.2rem;
+          background:linear-gradient(
+            135deg,
+            rgba(37,99,235,0.14),
+            rgba(6,182,212,0.14)
+          );
+        ">
+          🚌
+        </div>
+
+        <div style="
+          font-size:5rem;
+          font-weight:900;
+          line-height:1;
+          background:linear-gradient(
+            135deg,
+            var(--primary),
+            var(--accent)
+          );
+          -webkit-background-clip:text;
+          -webkit-text-fill-color:transparent;
+          margin-bottom:16px;
+        ">
+          404
+        </div>
+
+        <h1 style="
+          font-size:2.2rem;
+          font-weight:800;
+          margin-bottom:14px;
+        ">
+          Page Not Found
+        </h1>
+
+        <p style="
+          color:var(--text-muted);
+          font-size:1.05rem;
+          max-width:520px;
+          margin:0 auto 30px;
+        ">
+          The page you're trying to access doesn't exist,
+          may have been moved, or the link is incorrect.
+        </p>
+
+        <div style="
+          display:flex;
+          justify-content:center;
+          gap:16px;
+          flex-wrap:wrap;
+        ">
+          <a href="index.html" class="btn btn-primary">
+            Back Home
+          </a>
+
+          <a href="pages/timetable.html" class="btn btn-outline">
+            View Timetable
+          </a>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+
+<style>
+@media (max-width: 700px) {
+  h1 {
+    font-size: 1.8rem !important;
+  }
+
+  div[style*="font-size:5rem"] {
+    font-size: 3.5rem !important;
+  }
+}
+</style>
+
+</body>
+</html>

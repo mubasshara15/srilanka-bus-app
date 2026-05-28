@@ -4,199 +4,286 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Route Details — SLBus</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
   <link rel="stylesheet" href="../css/style.css" />
 </head>
 <body>
 
-<main>
-  <div id="pageContent">
-    <div class="loading-overlay" style="min-height:80vh">
-      <div class="spinner"></div><span>Loading route details…</span>
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal-shell" style="width:min(100%,980px);display:grid;grid-template-columns:1fr 1fr;overflow:hidden;position:relative;">
+    <button class="auth-close" onclick="Modal.close('authModal')">×</button>
+
+    <div style="
+      padding:48px;
+      background:
+        radial-gradient(circle at top right, rgba(6,182,212,0.2), transparent 40%),
+        linear-gradient(135deg,#0b1220,#111827);
+      color:white;
+    ">
+      <div style="
+        display:inline-block;
+        padding:10px 14px;
+        border-radius:999px;
+        background:rgba(255,255,255,0.08);
+        margin-bottom:20px;
+        font-weight:700;
+      ">
+        SLBus Access
+      </div>
+
+      <h2 style="font-size:2rem;font-weight:800;">Save Routes Faster</h2>
+
+      <p style="margin-top:16px;color:rgba(255,255,255,0.75);">
+        Sign in to save routes, manage travel, and personalize your journey.
+      </p>
+    </div>
+
+    <div style="padding:40px;">
+      <div class="auth-tabs" style="display:flex;gap:10px;margin-bottom:24px;">
+        <button id="loginTab" class="search-tab active" onclick="switchAuthTab('login')">
+          Login
+        </button>
+
+        <button id="registerTab" class="search-tab" onclick="switchAuthTab('register')">
+          Register
+        </button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Login
+        </button>
+      </form>
+
+      <form id="registerForm" style="display:none;">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="registerName" required />
+        </div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="registerEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="registerPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Create Account
+        </button>
+      </form>
     </div>
   </div>
+</div>
+
+<main>
+  <section class="section" style="padding-top:40px;">
+    <div class="container">
+      <div id="routeDetailContent">
+
+        <div class="routes-grid" style="grid-template-columns:1fr;">
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line long"></div>
+            <div class="skeleton skeleton-line medium"></div>
+            <div class="skeleton skeleton-line short"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
 </main>
 
-<footer class="footer">
-  <p>🚌 SLBus | <a href="routes.html">← All Routes</a></p>
+<footer class="premium-footer">
+  <div class="container footer-shell">
+    <div>
+      <h3>SLBus</h3>
+      <p>Smart transport for Sri Lanka.</p>
+    </div>
+
+    <div class="footer-links">
+      <a href="../index.html">Home</a>
+      <a href="routes.html">Routes</a>
+      <a href="timetable.html">Timetable</a>
+    </div>
+  </div>
 </footer>
 
 <script src="../js/api.js"></script>
 <script src="../js/app.js"></script>
+<script src="../js/alerts.js"></script>
 <script src="../js/navbar.js"></script>
+
 <script>
-  document.addEventListener('DOMContentLoaded', async () => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('id');
-    if (!id) {
-      document.getElementById('pageContent').innerHTML = `
-        <div class="container" style="padding:4rem 0;text-align:center">
-          <div style="font-size:3rem">⚠️</div>
-          <h2>No route specified</h2>
-          <a href="routes.html" class="btn btn-primary" style="margin-top:1rem">Browse Routes</a>
-        </div>`;
+document.addEventListener('DOMContentLoaded', loadRouteDetail);
+
+async function loadRouteDetail() {
+  const params = new URLSearchParams(window.location.search);
+  const routeId = params.get('id');
+
+  if (!routeId) {
+    showEmptyState(
+      'routeDetailContent',
+      '⚠️',
+      'No route selected',
+      'Please go back and select a route.'
+    );
+    return;
+  }
+
+  try {
+    const res = await RouteAPI.getById(routeId);
+    const route = res?.data;
+
+    if (!route) {
+      showEmptyState(
+        'routeDetailContent',
+        '🚌',
+        'Route not found',
+        'This route may no longer be available.'
+      );
       return;
     }
 
-    try {
-      const res = await RouteAPI.getById(id);
-      const route = res.data;
-      document.title = `${route.start_location} → ${route.end_location} — SLBus`;
+    renderRoute(route);
 
-      let isFav = false;
-      if (Auth.isLoggedIn()) {
-        try {
-          const favRes = await FavoriteAPI.check(id);
-          isFav = favRes.isFavorited;
-        } catch(e) {}
-      }
+  } catch {
+    showEmptyState(
+      'routeDetailContent',
+      '⚠️',
+      'Unable to load route',
+      'Please try again later.'
+    );
+  }
+}
 
-      // Stops timeline
-      const stopsHtml = route.stops.length
-        ? `<div class="stop-timeline">
-            ${route.stops.map(s => `
-              <div class="stop-item">
-                <strong>${s.stop_name}</strong>
-                ${s.distance_from_start ? `<span style="color:var(--text-muted);font-size:0.78rem;margin-left:8px">${s.distance_from_start} km</span>` : ''}
-              </div>`).join('')}
-          </div>`
-        : '<p style="color:var(--text-muted)">No stops data available</p>';
+function renderRoute(route) {
+  routeDetailContent.innerHTML = `
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker">Route Details</span>
+        <h2>${route.start_location} → ${route.end_location}</h2>
+        <p>Detailed travel information for this route</p>
+      </div>
+    </div>
 
-      // Timetable rows
-      const schedRows = route.timetables.map(t => `
-        <tr>
-          <td><strong>${t.bus_number}</strong><br><span style="font-size:0.75rem;color:var(--text-muted)">${t.operator || ''}</span></td>
-          <td><span class="badge ${Format.busTypeBadgeClass(t.bus_type)}">${Format.busType(t.bus_type)}</span></td>
-          <td style="font-weight:700;color:var(--teal)">${Format.time(t.departure_time)}</td>
-          <td style="font-weight:700;color:var(--teal)">${Format.time(t.arrival_time)}</td>
-          <td>${Format.daysShort(t.days_of_operation)}</td>
-          <td>${Format.peakBadge({ isPeak: t.peak?.isPeak, label: t.peak?.label })}</td>
-          <td>${Format.acBadge(t.ac)}</td>
-        </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:2rem">No schedules available</td></tr>`;
+    <div class="route-layout" style="display:grid;grid-template-columns:2fr 1fr;gap:30px;">
 
-      document.getElementById('pageContent').innerHTML = `
-        <!-- Page Header -->
-        <div class="page-header">
-          <div class="container">
-            <div class="breadcrumb"><a href="../index.html">Home</a> › <a href="routes.html">Routes</a> › Route Details</div>
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap">
-              <div>
-                <h1 style="display:flex;align-items:center;gap:0.5rem">
-                  🚌 ${route.start_location} <span style="color:var(--saffron)">→</span> ${route.end_location}
-                </h1>
-                <p>
-                  ${route.route_number ? `Route #${route.route_number} &nbsp;·&nbsp;` : ''}
-                  ${route.distance_km ? `${route.distance_km} km &nbsp;·&nbsp;` : ''}
-                  ${route.timetables.length} scheduled service${route.timetables.length !== 1 ? 's' : ''}
-                </p>
-              </div>
-              <div style="display:flex;gap:0.75rem">
-                <button id="favBtn" class="btn btn-ghost" onclick="toggleFav(${route.id})">
-                  ${isFav ? '❤️ Saved' : '🤍 Save Route'}
-                </button>
-                <a href="timetable.html?from=${encodeURIComponent(route.start_location)}&to=${encodeURIComponent(route.end_location)}" class="btn btn-primary">
-                  🔍 View All Schedules
-                </a>
-              </div>
-            </div>
+      <div>
+
+        <div class="route-card">
+          <h3 style="margin-bottom:20px;">Route Information</h3>
+
+          <div style="display:grid;gap:16px;">
+            <div><strong>Route Number:</strong> ${route.route_number || 'N/A'}</div>
+            <div><strong>Distance:</strong> ${route.distance_km || '--'} km</div>
+            <div><strong>Start Location:</strong> ${route.start_location}</div>
+            <div><strong>Destination:</strong> ${route.end_location}</div>
+            <div><strong>Available Buses:</strong> ${route.bus_count || 0}</div>
           </div>
         </div>
 
-        <div class="container" style="padding-bottom:3rem">
-          <div class="grid-2" style="gap:2rem;margin-bottom:2rem">
+        <div class="route-card" style="margin-top:24px;">
+          <h3 style="margin-bottom:20px;">Stops</h3>
 
-            <!-- Route Info -->
-            <div class="card">
-              <div class="card-header">
-                <h3>Route Information</h3>
-                <span class="badge badge-teal">Active</span>
-              </div>
-              <div class="card-body">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem">
-                  <div>
-                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">From</div>
-                    <div style="font-weight:700;font-size:1.1rem">${route.start_location}</div>
-                  </div>
-                  <div>
-                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">To</div>
-                    <div style="font-weight:700;font-size:1.1rem">${route.end_location}</div>
-                  </div>
-                  ${route.distance_km ? `
-                  <div>
-                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Distance</div>
-                    <div style="font-weight:700">${route.distance_km} km</div>
-                  </div>` : ''}
-                  <div>
-                    <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px">Schedules</div>
-                    <div style="font-weight:700">${route.timetables.length} buses</div>
-                  </div>
+          ${
+            route.stops?.length
+              ? `
+                <div style="display:grid;gap:12px;">
+                  ${route.stops.map(stop => `
+                    <div style="
+                      padding:14px;
+                      border:1px solid var(--border);
+                      border-radius:14px;
+                    ">
+                      ${stop.stop_name}
+                    </div>
+                  `).join('')}
                 </div>
-                ${route.via ? `
-                <div>
-                  <div style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Via</div>
-                  <div style="font-size:0.88rem;color:var(--text-muted)">${route.via}</div>
-                </div>` : ''}
-              </div>
-            </div>
+              `
+              : `
+                <p style="color:var(--text-muted);">
+                  No stop information available.
+                </p>
+              `
+          }
+        </div>
 
-            <!-- Stops -->
-            <div class="card">
-              <div class="card-header">
-                <h3>Stops Along Route</h3>
-                <span class="badge badge-saffron">${route.stops.length} stops</span>
-              </div>
-              <div class="card-body">${stopsHtml}</div>
-            </div>
-          </div>
+      </div>
 
-          <!-- Timetable -->
-          <div class="card">
-            <div class="card-header">
-              <h3>📅 Full Schedule</h3>
-              <span class="badge badge-teal">${route.timetables.length} services</span>
-            </div>
-            <div style="overflow-x:auto">
-              <table class="timetable-table">
-                <thead>
-                  <tr>
-                    <th>Bus</th><th>Type</th><th>Departure</th>
-                    <th>Arrival</th><th>Days</th><th>Status</th><th>Amenities</th>
-                  </tr>
-                </thead>
-                <tbody>${schedRows}</tbody>
-              </table>
-            </div>
-          </div>
-        </div>`;
-    } catch (err) {
-      document.getElementById('pageContent').innerHTML = `
-        <div class="container" style="padding:4rem 0;text-align:center">
-          <div style="font-size:3rem">⚠️</div>
-          <h2>Route not found</h2>
-          <p style="color:var(--text-muted);margin-bottom:1rem">${err.message}</p>
-          <a href="routes.html" class="btn btn-primary">Browse All Routes</a>
-        </div>`;
-    }
-  });
+      <div>
 
-  async function toggleFav(routeId) {
-    if (!Auth.isLoggedIn()) { Modal.open('authModal'); return; }
-    const btn = document.getElementById('favBtn');
-    try {
-      const checkRes = await FavoriteAPI.check(routeId);
-      if (checkRes.isFavorited) {
-        await FavoriteAPI.remove(routeId);
-        btn.innerHTML = '🤍 Save Route';
-        Toast.info('Removed from favorites');
-      } else {
-        await FavoriteAPI.add(routeId);
-        btn.innerHTML = '❤️ Saved';
-        Toast.success('Route saved to favorites! ❤️');
-      }
-    } catch (e) {
-      Toast.error(e.message);
-    }
+        <div class="route-card">
+          <h3 style="margin-bottom:20px;">Quick Actions</h3>
+
+          <a
+            href="timetable.html?from=${encodeURIComponent(route.start_location)}&to=${encodeURIComponent(route.end_location)}"
+            class="btn btn-primary btn-full"
+          >
+            View Timetable
+          </a>
+
+          ${
+            Auth.isLoggedIn()
+              ? `
+                <button
+                  onclick="saveRoute(${route.id})"
+                  class="btn btn-outline btn-full"
+                  style="margin-top:14px;"
+                >
+                  Save to Favorites
+                </button>
+              `
+              : `
+                <button
+                  onclick="Modal.open('authModal')"
+                  class="btn btn-outline btn-full"
+                  style="margin-top:14px;"
+                >
+                  Login to Save
+                </button>
+              `
+          }
+
+        </div>
+
+      </div>
+
+    </div>
+  `;
+}
+
+async function saveRoute(routeId) {
+  try {
+    await FavoriteAPI.add(routeId);
+    Toast.success('Route added to favorites');
+
+  } catch (err) {
+    Toast.error(err.message || 'Failed to save route');
   }
+}
 </script>
+
+<style>
+@media (max-width: 900px) {
+  .route-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+
 </body>
 </html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Ticket — SLBus</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header id="navbar"></header>
+
+<section class="booking-section">
+    <div class="container">
+
+        <h1>Complete Your Booking</h1>
+
+        <div class="booking-layout">
+
+            <div class="journey-card">
+                <h2>Journey Summary</h2>
+                <div id="journeySummary"></div>
+            </div>
+
+            <div class="booking-card">
+                <h2>Passenger Details</h2>
+
+                <form id="bookingForm">
+
+                    <input
+                        type="text"
+                        id="name"
+                        placeholder="Full Name"
+                        required
+                    >
+
+                    <input
+                        type="tel"
+                        id="phone"
+                        placeholder="Phone Number"
+                        required
+                    >
+
+                    <input
+                        type="email"
+                        id="email"
+                        placeholder="Email Address"
+                        required
+                    >
+
+                    <input
+                        type="text"
+                        id="nic"
+                        placeholder="NIC / Passport Number"
+                        required
+                    >
+
+                    <input
+                        type="number"
+                        id="passengerCount"
+                        placeholder="Number of Passengers"
+                        min="1"
+                        max="6"
+                        value="1"
+                        required
+                    >
+
+                    <div class="form-group">
+                        <label>Select Seat</label>
+                        <div class="driver-label">🚌 DRIVER</div>
+                        <div id="seatMap" class="seat-map"></div>
+                    </div>
+
+                    <select id="payment" required onchange="togglePaymentFields()">
+                        <option value="">Select Payment Method</option>
+                        <option value="Card Payment">Card Payment</option>
+                        <option value="Cash at Counter">Cash at Counter</option>
+                        <option value="Mobile Wallet">Mobile Wallet</option>
+                    </select>
+
+                    <div id="cardFields" style="display:none; margin-top:20px;">
+
+                        <div class="form-group">
+                            <label>Cardholder Name</label>
+                            <input type="text" id="cardName" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Card Number</label>
+                            <input
+                                type="text"
+                                id="cardNumber"
+                                maxlength="16"
+                                placeholder="1234123412341234"
+                            />
+                        </div>
+
+                        <div style="display:flex; gap:16px;">
+                            <div class="form-group" style="flex:1;">
+                                <label>Expiry Date</label>
+                                <input
+                                    type="text"
+                                    id="cardExpiry"
+                                    placeholder="MM/YY"
+                                />
+                            </div>
+
+                            <div class="form-group" style="flex:1;">
+                                <label>CVV</label>
+                                <input
+                                    type="password"
+                                    id="cardCvv"
+                                    maxlength="3"
+                                    placeholder="123"
+                                />
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        Confirm Booking
+                    </button>
+
+                </form>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<script src="/js/api.js"></script>
+<script src="/js/navbar.js"></script>
+<script src="/js/booking.js"></script>
+
+</body>
+</html>

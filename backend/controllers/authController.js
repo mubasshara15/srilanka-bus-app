@@ -2,6 +2,8 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../config/database');
+const crypto = require('crypto');
+
 
 /**
  * Generate JWT token
@@ -163,4 +165,122 @@ const updateProfile = async (req, res) => {
   }
 };
 
-module.exports = { register, login, getProfile, updateProfile };
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is required'
+      });
+    }
+
+    const [rows] = await pool.execute(
+      'SELECT id, email FROM users WHERE email = ?',
+      [email]
+    );
+
+    if (!rows.length) {
+      return res.status(404).json({
+        success: false,
+        message: 'Email not found'
+      });
+    }
+
+    const crypto = require('crypto');
+    const resetToken = crypto.randomBytes(32).toString('hex');
+
+    const expiry = new Date(Date.now() + 60 * 60 * 1000);
+
+    await pool.execute(
+      `
+      UPDATE users
+      SET reset_token = ?, reset_token_expiry = ?
+      WHERE email = ?
+      `,
+      [resetToken, expiry, email]
+    );
+
+    res.json({
+      success: true,
+      message: 'Reset link generated',
+      resetLink: `http://localhost:5000/pages/reset-password.html?token=${resetToken}`
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Server error'
+    });
+  }
+};
+
+
+const resetPassword = async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Token and password required'
+      });
+    }
+
+    const [rows] = await pool.execute(
+      `
+      SELECT id
+      FROM users
+      WHERE reset_token = ?
+      AND reset_token_expiry > NOW()
+      `,
+      [token]
+    );
+
+    if (!rows.length) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired reset token'
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await pool.execute(
+      `
+      UPDATE users
+      SET
+        password = ?,
+        reset_token = NULL,
+        reset_token_expiry = NULL
+      WHERE id = ?
+      `,
+      [hashedPassword, rows[0].id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Password updated successfully'
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Server error'
+    });
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  getProfile,
+  updateProfile,
+  forgotPassword,
+  resetPassword
+};

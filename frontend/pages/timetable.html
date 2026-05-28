@@ -4,340 +4,393 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Timetable — SLBus</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
   <link rel="stylesheet" href="../css/style.css" />
-  <style>
-    .search-bar-inline {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 1rem 0;
-    }
-    .search-bar-inline .container {
-      display: flex;
-      gap: 0.75rem;
-      align-items: flex-end;
-      flex-wrap: wrap;
-    }
-    .search-bar-inline .form-group { flex: 1; min-width: 140px; }
-    .result-count {
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-    .result-count strong { color: var(--text); }
-    .time-cell { font-weight: 600; color: var(--teal); font-family: var(--font-display); }
-    .bus-cell { font-weight: 600; color: var(--text); }
-    .fav-btn {
-      background: none;
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
-      padding: 0.3rem 0.6rem;
-      cursor: pointer;
-      font-size: 1rem;
-      transition: all 0.2s;
-      color: var(--text-muted);
-    }
-    .fav-btn:hover, .fav-btn.favorited { border-color: #e53935; color: #e53935; background: rgba(229,57,53,0.08); }
-    .table-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
-    .no-results {
-      text-align: center; padding: 4rem 1rem; color: var(--text-muted);
-    }
-    .upcoming-badge {
-      background: rgba(29,185,84,0.15);
-      color: var(--success);
-      font-size: 0.7rem;
-      padding: 2px 7px;
-      border-radius: 50px;
-      font-weight: 600;
-      margin-left: 6px;
-    }
-  </style>
 </head>
 <body>
 
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal-shell" style="
+    width:min(100%,980px);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    overflow:hidden;
+    position:relative;
+  ">
+    <button class="auth-close" onclick="Modal.close('authModal')">×</button>
+
+    <div style="
+      padding:48px;
+      background:
+        radial-gradient(circle at top right, rgba(6,182,212,0.2), transparent 40%),
+        linear-gradient(135deg,#0b1220,#111827);
+      color:white;
+    ">
+      <div style="
+        display:inline-block;
+        padding:10px 14px;
+        border-radius:999px;
+        background:rgba(255,255,255,0.08);
+        margin-bottom:20px;
+        font-weight:700;
+      ">
+        SLBus Access
+      </div>
+
+      <h2 style="font-size:2rem;font-weight:800;">
+        Book Your Journey
+      </h2>
+
+      <p style="margin-top:16px;color:rgba(255,255,255,0.75);">
+        Login to reserve your seat instantly.
+      </p>
+    </div>
+
+    <div style="padding:40px;">
+      <div class="auth-tabs" style="display:flex;gap:10px;margin-bottom:24px;">
+        <button id="loginTab" class="search-tab active" onclick="switchAuthTab('login')">
+          Login
+        </button>
+
+        <button id="registerTab" class="search-tab" onclick="switchAuthTab('register')">
+          Register
+        </button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Login
+        </button>
+      </form>
+
+      <form id="registerForm" style="display:none;">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="registerName" required />
+        </div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="registerEmail" required />
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="registerPassword" required />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Register
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div id="bookingModal" class="modal-overlay" style="display:none;">
+  <div class="auth-modal-shell" style="
+    width:min(100%,600px);
+    padding:36px;
+    position:relative;
+  ">
+    <button class="auth-close" onclick="Modal.close('bookingModal')">×</button>
+
+    <h2 style="font-size:1.8rem;font-weight:800;margin-bottom:20px;">
+      Confirm Booking
+    </h2>
+
+    <form id="bookingForm">
+      <div class="form-group">
+        <label>Passenger Name</label>
+        <input type="text" id="passengerName" required />
+      </div>
+
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="tel" id="passengerPhone" required />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full">
+        Confirm Booking
+      </button>
+    </form>
+  </div>
+</div>
+
 <main>
-  <!-- Inline Search Bar -->
-  <div class="search-bar-inline">
-    <div class="container">
-      <div class="form-group autocomplete-wrapper" style="flex:1.5">
-        <label>From</label>
-        <input type="text" id="fromInput" placeholder="Departure city" autocomplete="off" />
+<section class="section">
+  <div class="container">
+
+    <div class="section-heading">
+      <div>
+        <span class="section-kicker">Smart Booking</span>
+        <h2>Bus Timetable</h2>
+        <p>Search and reserve buses instantly</p>
       </div>
-      <div class="form-group autocomplete-wrapper" style="flex:1.5">
-        <label>To</label>
-        <input type="text" id="toInput" placeholder="Destination city" autocomplete="off" />
-      </div>
-      <div class="form-group" style="flex:1">
-        <label>Date</label>
-        <input type="date" id="dateInput" />
-      </div>
-      <button class="btn btn-primary" onclick="doSearch()">🔍 Search</button>
     </div>
+
+    <div class="premium-search" style="margin-bottom:32px;">
+      <div class="search-grid" style="
+        display:grid;
+        grid-template-columns:repeat(4,1fr);
+        gap:16px;
+      ">
+
+        <div class="form-group">
+          <label>From</label>
+          <input id="fromInput" type="text" placeholder="Departure city" />
+        </div>
+
+        <div class="form-group">
+          <label>To</label>
+          <input id="toInput" type="text" placeholder="Destination city" />
+        </div>
+
+        <div class="form-group">
+          <label>Bus Type</label>
+          <select id="filterType">
+            <option value="">All Types</option>
+            <option value="normal">Normal</option>
+            <option value="semi-luxury">Semi-Luxury</option>
+            <option value="luxury">Luxury</option>
+            <option value="expressway">Expressway</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary btn-full" onclick="doSearch()">
+            Search
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- <section class="route-preview-section">
+      <h2 id="routeTitle">Available Buses</h2>
+      <div id="routeMap" style="height:400px;border-radius:20px;"></div>
+    </section> -->
+
+    <div class="live-board">
+      <table class="premium-table">
+        <thead>
+          <tr>
+            <th>Bus</th>
+            <th>Route</th>
+            <th>Departure</th>
+            <th>Arrival</th>
+            <th>Type</th>
+            <th>Fare</th>
+            <th>Seats</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody id="timetableBody">
+
+        </tbody>
+      </table>
+    </div>
+
   </div>
-
-  <!-- Filters & Results -->
-  <div class="container" style="padding-top:2rem; padding-bottom:3rem">
-    <div id="resultsHeader" style="display:none">
-      <h2 style="font-size:1.4rem; margin-bottom:0.25rem" id="resultsTitle">Search Results</h2>
-      <p class="result-count" id="resultCount"></p>
-
-      <!-- Filters -->
-      <div class="filters-bar">
-        <label style="font-size:0.82rem; font-weight:600; color:var(--text-muted)">Filter:</label>
-        <select class="filter-select" id="filterType" onchange="applyFilters()">
-          <option value="">All Bus Types</option>
-          <option value="normal">Normal</option>
-          <option value="semi-luxury">Semi-Luxury</option>
-          <option value="luxury">Luxury</option>
-          <option value="expressway">Expressway</option>
-        </select>
-        <select class="filter-select" id="filterAC" onchange="applyFilters()">
-          <option value="">AC & Non-AC</option>
-          <option value="1">AC Only</option>
-          <option value="0">Non-AC Only</option>
-        </select>
-        <select class="filter-select" id="filterPeak" onchange="applyFilters()">
-          <option value="">All Times</option>
-          <option value="peak">Peak Only</option>
-          <option value="offpeak">Off-Peak Only</option>
-        </select>
-        <select class="filter-select" id="filterSort" onchange="applyFilters()">
-          <option value="time">Sort by Departure</option>
-          <option value="duration">Sort by Duration</option>
-          <option value="type">Sort by Bus Type</option>
-        </select>
-      </div>
-    </div>
-
-    <div id="resultsContainer">
-      <div class="empty-state">
-        <div class="empty-icon">🔍</div>
-        <h3>Search for a route above</h3>
-        <p>Enter departure and destination to see timetable</p>
-      </div>
-    </div>
-  </div>
+</section>
 </main>
 
-<footer class="footer">
-  <p>🚌 SLBus — Smart Sri Lanka Bus Timetable | <a href="../index.html">← Back to Home</a></p>
+<footer class="premium-footer">
+  <div class="container">
+
+    <div class="footer-grid">
+
+      <div>
+        <h3>SLBus</h3>
+        <p>
+          Premium Sri Lankan bus booking platform for smarter travel.
+        </p>
+      </div>
+
+      <div>
+        <h4>Services</h4>
+        <div class="footer-links-column">
+          <a href="../index.html">Home</a>
+          <a href="routes.html">Routes</a>
+          <a href="favorites.html">Favorites</a>
+        </div>
+      </div>
+
+      <div>
+        <h4>Support</h4>
+        <div class="footer-links-column">
+          <a href="#">Help Center</a>
+          <a href="#">Contact</a>
+          <a href="#">FAQ</a>
+        </div>
+      </div>
+
+      <div>
+        <h4>Legal</h4>
+        <div class="footer-links-column">
+          <a href="#">Privacy Policy</a>
+          <a href="#">Terms</a>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer-bottom">
+      © 2026 SLBus. All rights reserved.
+    </div>
+
+  </div>
 </footer>
+
+<script>
+let allSchedules = [];
+let selectedBooking = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadSchedules();
+
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get('from')) {
+    fromInput.value = params.get('from');
+  }
+
+  if (params.get('to')) {
+    toInput.value = params.get('to');
+  }
+
+  if (params.get('bus')) {
+    filterByBus(params.get('bus'));
+  }
+});
+
+async function loadSchedules() {
+  try {
+    const res = await TimetableAPI.getAll();
+
+    allSchedules = res?.data || [];
+
+    renderSchedules(allSchedules);
+
+  } catch (err) {
+    console.error(err);
+
+    timetableBody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center;padding:30px;">
+          Failed to load schedules.
+        </td>
+      </tr>
+    `;
+  }
+}
+
+function doSearch() {
+  let filtered = [...allSchedules];
+
+  const from = fromInput.value.trim().toLowerCase();
+  const to = toInput.value.trim().toLowerCase();
+  const type = filterType.value;
+
+  if (from) {
+    filtered = filtered.filter(x =>
+      (x.start_location || '').toLowerCase().includes(from)
+    );
+  }
+
+  if (to) {
+    filtered = filtered.filter(x =>
+      (x.end_location || '').toLowerCase().includes(to)
+    );
+  }
+
+  if (type) {
+    filtered = filtered.filter(x =>
+      (x.type || '').toLowerCase() === type
+    );
+  }
+
+  renderSchedules(filtered);
+}
+
+function filterByBus(busNum) {
+  const filtered = allSchedules.filter(x =>
+    (x.bus_number || '').toLowerCase().includes(busNum.toLowerCase())
+  );
+
+  renderSchedules(filtered);
+}
+
+function renderSchedules(data) {
+  if (!data.length) {
+    timetableBody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center;padding:30px;">
+          No buses found.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  timetableBody.innerHTML = data.map(item => `
+    <tr>
+      <td><strong>${item.bus_number || 'N/A'}</strong></td>
+      <td>${item.start_location} → ${item.end_location}</td>
+      <td>${item.departure_time || '--'}</td>
+      <td>${item.arrival_time || '--'}</td>
+      <td>${item.type || 'Normal'}</td>
+      <td>LKR ${item.fare?.total || 500}</td>
+      <td>${item.available_seats || 40}</td>
+      <td>
+        <button
+          class="btn btn-primary"
+          onclick='openBooking(${JSON.stringify(item)})'
+        >
+          Book
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+window.openBooking = function(schedule) {
+  if (!Auth.isLoggedIn()) {
+    Modal.open('authModal');
+    return;
+  }
+
+  selectedBooking = schedule;
+  Modal.open('bookingModal');
+};
+
+bookingForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+
+  Toast.success('Booking confirmed successfully!');
+  bookingForm.reset();
+  Modal.close('bookingModal');
+});
+</script>
 
 <script src="../js/api.js"></script>
 <script src="../js/app.js"></script>
+<script src="../js/alerts.js"></script>
 <script src="../js/navbar.js"></script>
-<script>
-  let allResults = [];
-  let favoritedRoutes = new Set();
+<script src="../js/timetable.js"></script>
 
-  // ─── Init Page ────────────────────────────────────────────
-  document.addEventListener('DOMContentLoaded', async () => {
-    // Set default date to today
-    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
-
-    // Read URL params
-    const params = new URLSearchParams(window.location.search);
-    const from = params.get('from') || '';
-    const to = params.get('to') || '';
-    const busNum = params.get('bus') || '';
-
-    if (from) document.getElementById('fromInput').value = from;
-    if (to) document.getElementById('toInput').value = to;
-
-    // Autocomplete
-    const fetchLoc = async (q) => { const r = await RouteAPI.getLocations(q); return r.data || []; };
-    Autocomplete.attach(document.getElementById('fromInput'), fetchLoc);
-    Autocomplete.attach(document.getElementById('toInput'), fetchLoc);
-
-    // Enter key
-    ['fromInput','toInput','dateInput'].forEach(id => {
-      document.getElementById(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
-    });
-
-    // Load favorites for heart icons
-    if (Auth.isLoggedIn()) {
-      try {
-        const favRes = await FavoriteAPI.getAll();
-        favRes.data.forEach(f => favoritedRoutes.add(f.route_id));
-      } catch(e) {}
-    }
-
-    // Auto-search if params exist
-    if (from || to || busNum) {
-      if (busNum) searchByBusNumber(busNum);
-      else doSearch();
-    }
-  });
-
-  // ─── Do Search ────────────────────────────────────────────
-  async function doSearch() {
-    const from = document.getElementById('fromInput').value.trim();
-    const to = document.getElementById('toInput').value.trim();
-    const date = document.getElementById('dateInput').value;
-
-    if (!from && !to) { Toast.info('Please enter at least one location.'); return; }
-
-    const container = document.getElementById('resultsContainer');
-    Loading.show(container, 'Searching timetables…');
-
-    try {
-      const res = await TimetableAPI.search({ from, to, date });
-      allResults = res.data || [];
-      document.getElementById('resultsHeader').style.display = '';
-      document.getElementById('resultsTitle').textContent =
-        from && to ? `${from} → ${to}` : from ? `From ${from}` : `To ${to}`;
-
-      // Update URL
-      const p = new URLSearchParams({ from, to });
-      history.replaceState({}, '', `?${p}`);
-
-      renderResults(allResults);
-    } catch (err) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Search failed</h3><p>${err.message}</p></div>`;
-    }
-  }
-
-  // ─── Search by Bus Number ─────────────────────────────────
-  async function searchByBusNumber(busNum) {
-    const container = document.getElementById('resultsContainer');
-    Loading.show(container, `Looking up bus ${busNum}…`);
-    try {
-      const busRes = await BusAPI.getAll({ search: busNum });
-      if (!busRes.data.length) {
-        container.innerHTML = `<div class="empty-state"><div class="empty-icon">🚌</div><h3>Bus "${busNum}" not found</h3></div>`;
-        return;
-      }
-      const bus = busRes.data[0];
-      const res = await TimetableAPI.getAll({ bus_id: bus.id });
-      allResults = res.data || [];
-      document.getElementById('resultsHeader').style.display = '';
-      document.getElementById('resultsTitle').textContent = `Bus ${bus.bus_number} — ${Format.busType(bus.type)}`;
-      renderResults(allResults);
-    } catch (err) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Error</h3><p>${err.message}</p></div>`;
-    }
-  }
-
-  // ─── Apply Filters & Sort ─────────────────────────────────
-  function applyFilters() {
-    let filtered = [...allResults];
-    const type = document.getElementById('filterType').value;
-    const ac = document.getElementById('filterAC').value;
-    const peak = document.getElementById('filterPeak').value;
-    const sort = document.getElementById('filterSort').value;
-
-    if (type) filtered = filtered.filter(r => r.bus_type === type);
-    if (ac === '1') filtered = filtered.filter(r => r.ac);
-    if (ac === '0') filtered = filtered.filter(r => !r.ac);
-    if (peak === 'peak') filtered = filtered.filter(r => r.peak?.isPeak);
-    if (peak === 'offpeak') filtered = filtered.filter(r => !r.peak?.isPeak);
-
-    if (sort === 'duration') filtered.sort((a,b) => a.duration_minutes - b.duration_minutes);
-    else if (sort === 'type') filtered.sort((a,b) => a.bus_type.localeCompare(b.bus_type));
-    else filtered.sort((a,b) => a.departure_time.localeCompare(b.departure_time));
-
-    renderResults(filtered);
-  }
-
-  // ─── Render Results Table ─────────────────────────────────
-  function renderResults(results) {
-    const container = document.getElementById('resultsContainer');
-    const countEl = document.getElementById('resultCount');
-    countEl.innerHTML = `Found <strong>${results.length}</strong> service${results.length !== 1 ? 's' : ''}`;
-
-    if (!results.length) {
-      container.innerHTML = `
-        <div class="no-results">
-          <div style="font-size:2.5rem;margin-bottom:1rem">🔍</div>
-          <h3>No buses found for this route</h3>
-          <p style="margin-top:0.5rem">Try different locations or remove filters</p>
-        </div>`;
-      return;
-    }
-
-    const now = new Date();
-    const nowMins = now.getHours() * 60 + now.getMinutes();
-
-    const rows = results.map(r => {
-      const [dh, dm] = r.departure_time.split(':').map(Number);
-      const depMins = dh * 60 + dm;
-      const isUpcoming = depMins > nowMins && depMins - nowMins <= 120;
-      const minsUntil = depMins - nowMins;
-
-      return `
-        <tr>
-          <td>
-            <div class="bus-cell">${r.bus_number}</div>
-            <div style="font-size:0.75rem;color:var(--text-muted)">${r.operator || 'SLTB'}</div>
-          </td>
-          <td>
-            <span class="badge ${Format.busTypeBadgeClass(r.bus_type)}">${Format.busType(r.bus_type)}</span>
-            ${Format.acBadge(r.ac)}
-          </td>
-          <td>
-            <span class="time-cell">${Format.time(r.departure_time)}</span>
-            ${isUpcoming ? `<span class="upcoming-badge">~${minsUntil}m</span>` : ''}
-          </td>
-          <td class="time-cell">${Format.time(r.arrival_time)}</td>
-          <td>${Format.duration(r.duration_minutes)}</td>
-          <td>${r.start_location} <span style="color:var(--saffron)">→</span> ${r.end_location}</td>
-          <td>${Format.peakBadge(r.peak)}</td>
-          <td>${Format.daysShort(r.days_of_operation)}</td>
-          <td>
-            <div style="display:flex;gap:0.5rem">
-              <a href="route-detail.html?id=${r.route_id}" class="btn btn-outline btn-sm">Details</a>
-              ${Auth.isLoggedIn() ? `
-                <button class="fav-btn ${favoritedRoutes.has(r.route_id) ? 'favorited' : ''}"
-                  onclick="toggleFav(${r.route_id}, this)" title="Save favorite">
-                  ${favoritedRoutes.has(r.route_id) ? '❤️' : '🤍'}
-                </button>` : ''}
-            </div>
-          </td>
-        </tr>`;
-    }).join('');
-
-    container.innerHTML = `
-      <div class="table-scroll">
-        <table class="timetable-table">
-          <thead>
-            <tr>
-              <th>Bus</th>
-              <th>Type</th>
-              <th>Departure</th>
-              <th>Arrival</th>
-              <th>Duration</th>
-              <th>Route</th>
-              <th>Status</th>
-              <th>Days</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
-  }
-
-  // ─── Toggle Favorite ──────────────────────────────────────
-  async function toggleFav(routeId, btn) {
-    if (!Auth.isLoggedIn()) { Modal.open('authModal'); return; }
-    try {
-      if (favoritedRoutes.has(routeId)) {
-        await FavoriteAPI.remove(routeId);
-        favoritedRoutes.delete(routeId);
-        btn.innerHTML = '🤍';
-        btn.classList.remove('favorited');
-        Toast.info('Removed from favorites');
-      } else {
-        await FavoriteAPI.add(routeId);
-        favoritedRoutes.add(routeId);
-        btn.innerHTML = '❤️';
-        btn.classList.add('favorited');
-        Toast.success('Saved to favorites! ❤️');
-      }
-    } catch (e) {
-      Toast.error(e.message);
-    }
-  }
-</script>
 </body>
-</html>
+</html>         

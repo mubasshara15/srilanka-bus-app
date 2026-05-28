@@ -1,4 +1,4 @@
-// config/database.js - MySQL connection pool
+// config/database.js
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 
@@ -8,29 +8,29 @@ const pool = mysql.createPool({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'sl_bus_db',
+
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  timezone: '+05:30', // Sri Lanka Standard Time
-  charset: 'utf8mb4',
+  charset: 'utf8mb4'
 });
 
-// Test connection on startup
-const testConnection = async () => {
+/**
+ * Test database connection
+ */
+async function testConnection() {
   try {
-    const conn = await pool.getConnection();
-    console.log('✅ MySQL connected successfully');
-    conn.release();
+    const connection = await pool.getConnection();
+    console.log('✅ Database connected successfully');
+    connection.release();
+    return true;
   } catch (err) {
-    console.error('❌ MySQL connection failed:', err && err.message ? err.message : err);
-    if (err && err.code) {
-      console.error('   Error code:', err.code);
-    }
-    if (err && err.sqlMessage) {
-      console.error('   SQL message:', err.sqlMessage);
-    }
-    process.exit(1);
+    console.error('❌ Database connection failed:', err.message);
+    throw err;
   }
-};
+}
 
-module.exports = { pool, testConnection };
+module.exports = {
+  pool,
+  testConnection
+};

@@ -1,214 +1,200 @@
-// database/seed.js - Seeds the database with sample data
-// Run with: node database/seed.js  (from backend/ folder)
-require('dotenv').config();
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const { pool } = require('../config/database');
 
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  multipleStatements: true,
-};
-
-async function seed() {
-  let conn;
+async function seedDatabase() {
   try {
-    conn = await mysql.createConnection(dbConfig);
-    console.log('✅ Connected to MySQL');
+    console.log('🌱 Starting database seeding...');
 
-    // Create DB
-    await conn.execute(`CREATE DATABASE IF NOT EXISTS sl_bus_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-    await conn.execute(`USE sl_bus_db`);
+    // Clear existing data (respect FK order)
+    await pool.execute('SET FOREIGN_KEY_CHECKS = 0');
 
-    // Create tables
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS users (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(100) NOT NULL,
-        email VARCHAR(150) NOT NULL UNIQUE,
-        password VARCHAR(255) NOT NULL,
-        role ENUM('user','admin') DEFAULT 'user',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      )
-    `);
+    await pool.execute('DELETE FROM favorites');
+    await pool.execute('DELETE FROM stops');
+    await pool.execute('DELETE FROM timetables');
+    await pool.execute('DELETE FROM routes');
+    await pool.execute('DELETE FROM buses');
+    await pool.execute('DELETE FROM users');
 
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS buses (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        bus_number VARCHAR(20) NOT NULL UNIQUE,
-        type ENUM('normal','semi-luxury','luxury','expressway') DEFAULT 'normal',
-        operator VARCHAR(100),
-        ac BOOLEAN DEFAULT FALSE,
-        capacity INT DEFAULT 50,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+    await pool.execute('ALTER TABLE favorites AUTO_INCREMENT = 1');
+    await pool.execute('ALTER TABLE stops AUTO_INCREMENT = 1');
+    await pool.execute('ALTER TABLE timetables AUTO_INCREMENT = 1');
+    await pool.execute('ALTER TABLE routes AUTO_INCREMENT = 1');
+    await pool.execute('ALTER TABLE buses AUTO_INCREMENT = 1');
+    await pool.execute('ALTER TABLE users AUTO_INCREMENT = 1');
 
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS routes (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        route_number VARCHAR(20),
-        start_location VARCHAR(100) NOT NULL,
-        end_location VARCHAR(100) NOT NULL,
-        distance_km DECIMAL(6,2),
-        via TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+    await pool.execute('SET FOREIGN_KEY_CHECKS = 1');
 
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS timetables (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        bus_id INT NOT NULL,
-        route_id INT NOT NULL,
-        departure_time TIME NOT NULL,
-        arrival_time TIME NOT NULL,
-        days_of_operation VARCHAR(100) DEFAULT 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
-        is_active BOOLEAN DEFAULT TRUE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (bus_id) REFERENCES buses(id) ON DELETE CASCADE,
-        FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
-      )
-    `);
+    // =========================
+    // USERS
+    // =========================
+    const adminPassword = await bcrypt.hash('Mubaa12345', 10);
+    const userPassword = await bcrypt.hash('password123', 10);
 
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS favorites (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        route_id INT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY unique_favorite (user_id, route_id),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
-      )
-    `);
-
-    await conn.execute(`
-      CREATE TABLE IF NOT EXISTS stops (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        route_id INT NOT NULL,
-        stop_name VARCHAR(100) NOT NULL,
-        stop_order INT NOT NULL,
-        distance_from_start DECIMAL(6,2),
-        FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
-      )
-    `);
-
-    console.log('✅ Tables created');
-
-    // Clear existing data
-    await conn.execute('SET FOREIGN_KEY_CHECKS=0');
-    await conn.execute('TRUNCATE TABLE stops');
-    await conn.execute('TRUNCATE TABLE favorites');
-    await conn.execute('TRUNCATE TABLE timetables');
-    await conn.execute('TRUNCATE TABLE routes');
-    await conn.execute('TRUNCATE TABLE buses');
-    await conn.execute('TRUNCATE TABLE users');
-    await conn.execute('SET FOREIGN_KEY_CHECKS=1');
-
-    // Seed users with hashed passwords
-    const adminPass = await bcrypt.hash('Admin@123', 10);
-    const userPass = await bcrypt.hash('User@123', 10);
-
-    await conn.execute(
-      `INSERT INTO users (name, email, password, role) VALUES (?,?,?,?), (?,?,?,?), (?,?,?,?)`,
+    await pool.execute(
+      `
+      INSERT INTO users (name, email, password, role)
+      VALUES
+      (?, ?, ?, ?),
+      (?, ?, ?, ?),
+      (?, ?, ?, ?),
+      (?, ?, ?, ?),
+      (?, ?, ?, ?)
+      `,
       [
-        'Admin User', 'admin@slbus.lk', adminPass, 'admin',
-        'Kamal Perera', 'kamal@example.com', userPass, 'user',
-        'Nimal Silva', 'nimal@example.com', userPass, 'user',
+        'System Admin', 'admin@slbus.lk', adminPassword, 'admin',
+        'Kasun Perera', 'kasun@example.com', userPassword, 'user',
+        'Nimali Silva', 'nimali@example.com', userPassword, 'user',
+        'Rashmi Fernando', 'rashmi@example.com', userPassword, 'user',
+        'Dilan Jayasekara', 'dilan@example.com', userPassword, 'user'
       ]
     );
-    console.log('✅ Users seeded (admin: admin@slbus.lk / Admin@123)');
 
-    // Seed buses
-    await conn.execute(`
-      INSERT INTO buses (bus_number, type, operator, ac, capacity) VALUES
-      ('NB-1001','luxury','SLTB',TRUE,45),
-      ('NB-1002','semi-luxury','SLTB',FALSE,52),
-      ('NB-1003','normal','Private',FALSE,60),
-      ('NB-1004','expressway','Private',TRUE,40),
-      ('NB-1005','luxury','SLTB',TRUE,45),
-      ('NB-2001','normal','Private',FALSE,55),
-      ('NB-2002','semi-luxury','SLTB',FALSE,52),
-      ('NB-3001','luxury','Private',TRUE,45),
-      ('NB-3002','normal','SLTB',FALSE,60),
-      ('NB-4001','expressway','SLTB',TRUE,40)
-    `);
-    console.log('✅ Buses seeded');
+    // =========================
+    // BUSES
+    // =========================
+    const buses = [
+      ['NB-1023', 'luxury', 'CTB'],
+      ['NB-2045', 'semi-luxury', 'Private Express'],
+      ['NB-3310', 'normal', 'SLTB'],
+      ['NB-4412', 'expressway', 'Intercity Express'],
+      ['NB-5501', 'semi-luxury', 'SuperLine'],
+      ['NB-6619', 'normal', 'Central Transport'],
+      ['NB-7720', 'luxury', 'Southern Express'],
+      ['NB-8834', 'semi-luxury', 'Highway Riders'],
+      ['NB-9940', 'normal', 'Public Transit'],
+      ['NB-1088', 'expressway', 'Elite Travels']
+    ];
 
-    // Seed routes
-    await conn.execute(`
-      INSERT INTO routes (route_number, start_location, end_location, distance_km, via) VALUES
-      ('100','Colombo','Kandy',116.0,'Kadawatha, Nittambuwa, Ambepussa, Kegalle, Mawanella'),
-      ('101','Colombo','Galle',126.0,'Panadura, Kalutara, Aluthgama, Hikkaduwa'),
-      ('102','Colombo','Jaffna',396.0,'Kurunegala, Dambulla, Vavuniya'),
-      ('103','Kandy','Nuwara Eliya',78.0,'Peradeniya, Gampola, Nawalapitiya'),
-      ('104','Colombo','Negombo',38.0,'Ja-Ela, Seeduwa'),
-      ('105','Galle','Matara',43.0,'Unawatuna, Weligama'),
-      ('106','Colombo','Badulla',218.0,'Kandy, Nuwara Eliya, Haputale'),
-      ('107','Colombo','Ratnapura',101.0,'Homagama, Avissawella'),
-      ('108','Kandy','Matale',26.0,'Katugastota'),
-      ('109','Colombo','Kurunegala',93.0,'Kadawatha, Ganemulla, Veyangoda')
-    `);
-    console.log('✅ Routes seeded');
-
-    // Seed timetables
-    await conn.execute(`
-      INSERT INTO timetables (bus_id, route_id, departure_time, arrival_time, days_of_operation) VALUES
-      (1,1,'05:30:00','09:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (2,1,'06:00:00','09:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (3,1,'07:00:00','10:45:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (4,1,'08:00:00','11:30:00','Mon,Tue,Wed,Thu,Fri'),
-      (5,1,'12:00:00','15:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (1,2,'06:30:00','09:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (2,2,'07:30:00','10:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (6,2,'09:00:00','12:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (7,3,'05:00:00','13:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (8,3,'07:00:00','15:00:00','Mon,Tue,Wed,Thu,Fri'),
-      (3,4,'06:00:00','08:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (9,5,'05:30:00','06:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (10,5,'07:00:00','08:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (4,5,'08:30:00','09:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (5,6,'06:00:00','07:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (6,7,'05:00:00','09:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (7,8,'06:00:00','07:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (8,9,'06:00:00','07:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (9,10,'05:30:00','08:00:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun'),
-      (10,10,'07:00:00','09:30:00','Mon,Tue,Wed,Thu,Fri,Sat,Sun')
-    `);
-    console.log('✅ Timetables seeded');
-
-    // Seed stops
-    await conn.execute(`
-      INSERT INTO stops (route_id, stop_name, stop_order, distance_from_start) VALUES
-      (1,'Colombo Fort',1,0),(1,'Kadawatha',2,12.5),(1,'Nittambuwa',3,35.0),
-      (1,'Ambepussa',4,55.0),(1,'Kegalle',5,75.0),(1,'Mawanella',6,90.0),(1,'Kandy',7,116.0),
-      (2,'Colombo Fort',1,0),(2,'Panadura',2,26.0),(2,'Kalutara',3,45.0),
-      (2,'Aluthgama',4,66.0),(2,'Hikkaduwa',5,98.0),(2,'Galle',6,126.0),
-      (5,'Colombo Fort',1,0),(5,'Ja-Ela',2,20.0),(5,'Seeduwa',3,28.0),(5,'Negombo',4,38.0)
-    `);
-    console.log('✅ Stops seeded');
-
-    console.log('\n🎉 Database seeded successfully!');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('Admin Login: admin@slbus.lk / Admin@123');
-    console.log('User Login:  kamal@example.com / User@123');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  } catch (err) {
-    console.error('❌ Seeding failed:', err && err.message ? err.message : err);
-    if (err && err.code) {
-      console.error('   Error code:', err.code);
+    for (const bus of buses) {
+      await pool.execute(
+        'INSERT INTO buses (bus_number, type, operator) VALUES (?, ?, ?)',
+        bus
+      );
     }
-    if (err && err.sqlMessage) {
-      console.error('   SQL message:', err.sqlMessage);
+
+    // =========================
+    // ROUTES
+    // =========================
+    const routes = [
+      ['001', 'Colombo', 'Kandy'],
+      ['002', 'Colombo', 'Galle'],
+      ['003', 'Colombo', 'Kurunegala'],
+      ['004', 'Kandy', 'Jaffna'],
+      ['005', 'Negombo', 'Matara'],
+      ['006', 'Colombo', 'Anuradhapura'],
+      ['007', 'Kurunegala', 'Badulla'],
+      ['008', 'Galle', 'Hambantota'],
+      ['009', 'Colombo', 'Trincomalee'],
+      ['010', 'Kandy', 'Nuwara Eliya']
+    ];
+
+    for (const route of routes) {
+      await pool.execute(
+        'INSERT INTO routes (route_number, start_location, end_location) VALUES (?, ?, ?)',
+        route
+      );
     }
+
+    // =========================
+    // STOPS
+    // =========================
+    const stops = [
+      [1, 'Kadawatha', 1],
+      [1, 'Warakapola', 2],
+      [1, 'Peradeniya', 3],
+
+      [2, 'Kalutara', 1],
+      [2, 'Aluthgama', 2],
+      [2, 'Hikkaduwa', 3],
+
+      [3, 'Nittambuwa', 1],
+      [3, 'Pannala', 2],
+      [3, 'Kurunegala Town', 3],
+
+      [4, 'Dambulla', 1],
+      [4, 'Vavuniya', 2],
+      [4, 'Kilinochchi', 3],
+
+      [5, 'Panadura', 1],
+      [5, 'Ambalangoda', 2],
+      [5, 'Tangalle', 3]
+    ];
+
+    for (const stop of stops) {
+      await pool.execute(
+        'INSERT INTO stops (route_id, stop_name, stop_order) VALUES (?, ?, ?)',
+        stop
+      );
+    }
+
+    // =========================
+    // TIMETABLES (20 schedules)
+    // =========================
+    const timetables = [
+      [1, 1, '05:30:00', '08:45:00'],
+      [2, 2, '06:00:00', '09:15:00'],
+      [3, 3, '06:30:00', '09:30:00'],
+      [4, 4, '07:00:00', '13:00:00'],
+      [5, 5, '07:30:00', '12:30:00'],
+      [6, 6, '08:00:00', '12:00:00'],
+      [7, 7, '08:30:00', '14:15:00'],
+      [8, 8, '09:00:00', '12:45:00'],
+      [9, 9, '09:30:00', '15:00:00'],
+      [10, 10, '10:00:00', '13:30:00'],
+
+      [1, 2, '11:00:00', '14:15:00'],
+      [2, 3, '11:30:00', '14:45:00'],
+      [3, 4, '12:00:00', '18:00:00'],
+      [4, 5, '12:30:00', '17:30:00'],
+      [5, 6, '13:00:00', '17:00:00'],
+      [6, 7, '13:30:00', '19:00:00'],
+      [7, 8, '14:00:00', '17:45:00'],
+      [8, 9, '15:00:00', '20:30:00'],
+      [9, 10, '16:00:00', '19:30:00'],
+      [10, 1, '17:30:00', '20:45:00']
+    ];
+
+    for (const schedule of timetables) {
+      await pool.execute(
+        `
+        INSERT INTO timetables (bus_id, route_id, departure_time, arrival_time)
+        VALUES (?, ?, ?, ?)
+        `,
+        schedule
+      );
+    }
+
+    // =========================
+    // FAVORITES SAMPLE
+    // =========================
+    await pool.execute(
+      `
+      INSERT INTO favorites (user_id, route_id)
+      VALUES
+      (?, ?),
+      (?, ?),
+      (?, ?)
+      `,
+      [
+        2, 1,
+        3, 2,
+        4, 3
+      ]
+    );
+
+    console.log('✅ Database seeded successfully!');
+    console.log('------------------------------------');
+    console.log('Admin Login:');
+    console.log('Email: admin@slbus.lk');
+    console.log('Password: Mubaa12345');
+    console.log('------------------------------------');
+
+    process.exit(0);
+
+  } catch (error) {
+    console.error('❌ Seeding failed:', error);
     process.exit(1);
-  } finally {
-    if (conn) await conn.end();
   }
 }
 
-seed();
+seedDatabase();

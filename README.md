@@ -144,7 +144,7 @@ You should see:
 ✅ Stops seeded
 🎉 Database seeded successfully!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Admin Login: admin@slbus.lk / Admin@123
+Admin Login: admin@slbus.lk / Mubasshara@20
 User Login:  kamal@example.com / User@123
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
@@ -198,7 +198,7 @@ The frontend will be at: **http://localhost:3000**
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@slbus.lk | Admin@123 |
+| Admin | admin@slbus.lk | Mubasshara@20 |
 | User | kamal@example.com | User@123 |
 | User | nimal@example.com | User@123 |
 

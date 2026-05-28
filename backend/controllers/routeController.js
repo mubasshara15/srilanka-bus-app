@@ -1,11 +1,12 @@
 // controllers/routeController.js - CRUD for routes + search
 const { pool } = require('../config/database');
+const { getFareBreakdown, getFareRange } = require('../utils/fareCalculator');
 
 /** GET /api/routes - Search routes by from/to or keyword */
 const getAllRoutes = async (req, res) => {
   try {
     const { from, to, search } = req.query;
-    let query = `SELECT r.*, 
+    let query = `SELECT r.*,
       (SELECT COUNT(*) FROM timetables t WHERE t.route_id = r.id AND t.is_active = 1) AS bus_count
       FROM routes r WHERE 1=1`;
     const params = [];
@@ -25,7 +26,30 @@ const getAllRoutes = async (req, res) => {
     query += ' ORDER BY r.start_location';
 
     const [rows] = await pool.execute(query, params);
-    res.json({ success: true, data: rows, total: rows.length });
+
+    if (rows.length === 0) {
+      return res.json({ success: true, data: [], total: 0 });
+    }
+
+    // Efficiently fetch all bus types for the returned routes in one query to avoid N+1 problem
+    const routeIds = rows.map(r => r.id);
+    const [allBusTypes] = await pool.execute(
+      `SELECT DISTINCT t.route_id, b.type, b.ac
+       FROM timetables t
+       JOIN buses b ON t.bus_id = b.id
+       WHERE t.route_id IN (${routeIds.map(() => '?').join(',')}) AND t.is_active = 1`,
+      routeIds
+    );
+
+    const routesWithFares = rows.map(route => {
+      const busTypes = allBusTypes.filter(bt => bt.route_id === route.id);
+      return {
+        ...route,
+        fareRange: getFareRange(route.distance_km, busTypes)
+      };
+    });
+
+    res.json({ success: true, data: routesWithFares, total: routesWithFares.length });
   } catch (err) {
     console.error('Get routes error:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch routes.' });
@@ -79,7 +103,40 @@ const getRouteById = async (req, res) => {
       [req.params.id]
     );
 
-    res.json({ success: true, data: { ...route[0], stops, timetables } });
+    // Add fare information to each timetable
+    const timetablesWithFares = timetables.map(t => {
+      const fareBreakdown = getFareBreakdown(
+        route[0].distance_km,
+        t.type,
+        t.ac,
+        t.departure_time
+      );
+      return {
+        ...t,
+        fare: fareBreakdown
+      };
+    });
+
+    // Calculate fare range for the route - Deduplicate bus types by value
+    const busTypeMap = new Map();
+    timetables.forEach(t => {
+      const key = `${t.type}-${t.ac}`;
+      if (!busTypeMap.has(key)) {
+        busTypeMap.set(key, { type: t.type, ac: t.ac });
+      }
+    });
+    const availableBusTypes = Array.from(busTypeMap.values());
+    const fareRange = getFareRange(route[0].distance_km, availableBusTypes);
+
+    res.json({
+      success: true,
+      data: {
+        ...route[0],
+        stops,
+        timetables: timetablesWithFares,
+        fareRange
+      }
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to fetch route.' });
   }

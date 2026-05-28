@@ -26,7 +26,6 @@ const addFavorite = async (req, res) => {
     const { route_id } = req.body;
     if (!route_id) return res.status(400).json({ success: false, message: 'route_id is required.' });
 
-    // Check route exists
     const [route] = await pool.execute('SELECT id FROM routes WHERE id = ?', [route_id]);
     if (route.length === 0) return res.status(404).json({ success: false, message: 'Route not found.' });
 
@@ -66,4 +65,5 @@ const checkFavorite = async (req, res) => {
   }
 };
 
+// Export all functions correctly ONCE
 module.exports = { getFavorites, addFavorite, removeFavorite, checkFavorite };

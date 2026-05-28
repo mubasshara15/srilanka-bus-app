@@ -1,266 +1,316 @@
-// js/app.js - Shared utilities, UI helpers, theme toggle
-
-// ─── Toast Notifications ──────────────────────────────────────
-const Toast = {
-  container: null,
-  init() {
-    this.container = document.querySelector('.toast-container');
-    if (!this.container) {
-      this.container = document.createElement('div');
-      this.container.className = 'toast-container';
-      document.body.appendChild(this.container);
-    }
-  },
-  show(message, type = 'info', duration = 3500) {
-    if (!this.container) this.init();
-    const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
-    this.container.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(10px)';
-      toast.style.transition = '0.3s';
-      setTimeout(() => toast.remove(), 300);
-    }, duration);
-  },
-  success: (msg) => Toast.show(msg, 'success'),
-  error: (msg) => Toast.show(msg, 'error'),
-  info: (msg) => Toast.show(msg, 'info'),
-};
-
-// ─── Base path helper for mixed server roots ───────────────────
-const Root = {
-  basePath: (() => {
-    const p = window.location.pathname || '';
-    if (p.startsWith('/frontend')) return '/frontend';
-    if (p.startsWith('/pages') || p.startsWith('/index.html') || p === '/') return '';
-    return '';
-  })(),
-  resolve(relativePath) {
-    return `${this.basePath}/${relativePath}`.replace(/\/+/g, '/');
-  }
-};
-
-// ─── Theme Toggle ─────────────────────────────────────────────
-const Theme = {
-  init() {
-    const saved = localStorage.getItem('sl_bus_theme') || 'light';
-    this.apply(saved);
-    document.querySelectorAll('.theme-toggle').forEach(btn => {
-      btn.addEventListener('click', () => this.toggle());
-    });
-  },
-  apply(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.querySelectorAll('.theme-toggle').forEach(btn => {
-      btn.textContent = theme === 'dark' ? '☀️' : '🌙';
-      btn.title = theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode';
-    });
-    localStorage.setItem('sl_bus_theme', theme);
-  },
-  toggle() {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    this.apply(current === 'dark' ? 'light' : 'dark');
-  }
-};
-
-// ─── Navigation State ─────────────────────────────────────────
-const Nav = {
-  init() {
-    // Hamburger menu
-    const hamburger = document.querySelector('.nav-hamburger');
-    const navLinks = document.querySelector('.nav-links');
-    if (hamburger && navLinks) {
-      hamburger.addEventListener('click', () => {
-        navLinks.classList.toggle('open');
-        hamburger.textContent = navLinks.classList.contains('open') ? '✕' : '☰';
-      });
-    }
-
-    // Active link
-    const path = window.location.pathname.split('/').pop() || 'index.html';
-    document.querySelectorAll('.nav-links a').forEach(link => {
-      const href = link.getAttribute('href')?.split('/').pop();
-      if (href === path) link.classList.add('active');
-    });
-
-    // Auth-based UI
-    this.updateAuthUI();
-  },
-  updateAuthUI() {
-    const isLoggedIn = Auth.isLoggedIn();
-    const user = Auth.getUser();
-
-    document.querySelectorAll('[data-auth="guest"]').forEach(el => {
-      el.style.display = isLoggedIn ? 'none' : '';
-    });
-    document.querySelectorAll('[data-auth="user"]').forEach(el => {
-      el.style.display = isLoggedIn ? '' : 'none';
-    });
-    document.querySelectorAll('[data-auth="admin"]').forEach(el => {
-      el.style.display = (isLoggedIn && user?.role === 'admin') ? '' : 'none';
-    });
-    document.querySelectorAll('.user-name').forEach(el => {
-      if (user) el.textContent = user.name;
-    });
-  }
-};
-
-// ─── Autocomplete ─────────────────────────────────────────────
-const Autocomplete = {
-  attach(input, fetchFn, onSelect) {
-    let list = null;
-    let debounceTimer;
-
-    const createList = () => {
-      list = document.createElement('div');
-      list.className = 'autocomplete-list';
-      input.parentElement.style.position = 'relative';
-      input.parentElement.appendChild(list);
-    };
-
-    const destroyList = () => {
-      if (list) { list.remove(); list = null; }
-    };
-
-    input.addEventListener('input', () => {
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(async () => {
-        const q = input.value.trim();
-        if (q.length < 1) { destroyList(); return; }
-        try {
-          const results = await fetchFn(q);
-          destroyList();
-          if (!results.length) return;
-          createList();
-          results.forEach(item => {
-            const div = document.createElement('div');
-            div.className = 'autocomplete-item';
-            div.textContent = item;
-            div.addEventListener('mousedown', (e) => {
-              e.preventDefault();
-              input.value = item;
-              destroyList();
-              if (onSelect) onSelect(item);
-            });
-            list.appendChild(div);
-          });
-        } catch (e) { destroyList(); }
-      }, 250);
-    });
-
-    input.addEventListener('blur', () => setTimeout(destroyList, 150));
-  }
-};
-
-// ─── Format Helpers ───────────────────────────────────────────
-const Format = {
-  time(t) {
-    if (!t) return '—';
-    const [h, m] = t.split(':');
-    const hour = parseInt(h);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const h12 = hour % 12 || 12;
-    return `${h12}:${m} ${ampm}`;
-  },
-  duration(mins) {
-    if (!mins) return '—';
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
-  },
-  busType(type) {
-    const labels = {
-      'normal': '🚌 Normal',
-      'semi-luxury': '🚍 Semi-Luxury',
-      'luxury': '🚎 Luxury',
-      'expressway': '🚀 Expressway',
-    };
-    return labels[type] || type;
-  },
-  busTypeBadgeClass(type) {
-    const classes = {
-      'normal': 'badge-teal',
-      'semi-luxury': 'badge-saffron',
-      'luxury': 'badge-warning',
-      'expressway': 'badge-danger',
-    };
-    return classes[type] || 'badge-teal';
-  },
-  peakBadge(peak) {
-    if (!peak) return '';
-    return peak.isPeak
-      ? `<span class="badge badge-peak">🔥 ${peak.label}</span>`
-      : `<span class="badge badge-offpeak">✅ Off-Peak</span>`;
-  },
-  acBadge: (ac) => ac ? '<span class="badge badge-success">❄️ AC</span>' : '',
-  daysShort(days) {
-    if (!days) return 'Daily';
-    const allDays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    const d = days.split(',');
-    if (d.length === 7) return 'Daily';
-    if (d.length === 5 && !d.includes('Sat') && !d.includes('Sun')) return 'Weekdays';
-    return d.join(', ');
-  },
-};
-
-// ─── Loading State ────────────────────────────────────────────
-const Loading = {
-  show(container, message = 'Loading...') {
-    if (typeof container === 'string') container = document.querySelector(container);
-    if (!container) return;
-    container.innerHTML = `
-      <div class="loading-overlay">
-        <div class="spinner"></div>
-        <span>${message}</span>
-      </div>`;
-  },
-  hide(container) {
-    if (typeof container === 'string') container = document.querySelector(container);
-    if (!container) return;
-    const overlay = container.querySelector('.loading-overlay');
-    if (overlay) overlay.remove();
-  }
-};
-
-// ─── Modal Helper ─────────────────────────────────────────────
-const Modal = {
-  open(id) {
-    document.getElementById(id)?.classList.add('open');
-    document.body.style.overflow = 'hidden';
-  },
-  close(id) {
-    document.getElementById(id)?.classList.remove('open');
-    document.body.style.overflow = '';
-  },
-  closeAll() {
-    document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
-    document.body.style.overflow = '';
-  }
-};
-
-// ─── Init on DOM ready ────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  Theme.init();
-  Nav.init();
-  Toast.init();
+  initCounters();
+  initLeafletMap();
+});
 
-  // Close modals on overlay click
-  document.querySelectorAll('.modal-overlay').forEach(overlay => {
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) Modal.closeAll();
+/* ===============================
+   SEARCH
+================================= */
+window.searchByRoute = function () {
+  const from = document.getElementById('fromInput')?.value.trim();
+  const to = document.getElementById('toInput')?.value.trim();
+
+  if (!from || !to) {
+    if (typeof Toast !== 'undefined') {
+      Toast.warning('Enter both locations');
+    } else {
+      alert('Enter both locations');
+    }
+    return;
+  }
+
+  window.location.href =
+    `pages/timetable.html?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+};
+
+window.searchByBus = function () {
+  const bus = document.getElementById('busNumInput')?.value.trim();
+
+  if (!bus) {
+    if (typeof Toast !== 'undefined') {
+      Toast.warning('Enter bus number');
+    } else {
+      alert('Enter bus number');
+    }
+    return;
+  }
+
+  window.location.href =
+    `pages/timetable.html?bus=${encodeURIComponent(bus)}`;
+};
+
+window.switchSearchTab = function (tab, btn) {
+  document.querySelectorAll('.search-tab').forEach(el => {
+    el.classList.remove('active');
+  });
+
+  btn.classList.add('active');
+
+  const routeSearch = document.getElementById('routeSearch');
+  const busSearch = document.getElementById('busSearch');
+
+  if (routeSearch && busSearch) {
+    routeSearch.style.display = tab === 'route' ? 'block' : 'none';
+    busSearch.style.display = tab === 'bus' ? 'block' : 'none';
+  }
+};
+
+/* ===============================
+   COUNTERS
+================================= */
+function initCounters() {
+  const counters = document.querySelectorAll('.stat-value');
+
+  counters.forEach(counter => {
+    const target = parseInt(counter.dataset.count || 0, 10);
+    let current = 0;
+
+    const increment = Math.max(1, Math.ceil(target / 80));
+
+    const timer = setInterval(() => {
+      current += increment;
+
+      if (current >= target) {
+        current = target;
+        clearInterval(timer);
+      }
+
+      if (target >= 1000) {
+        counter.textContent = `${Math.floor(current / 1000)}K+`;
+      } else if (target === 99) {
+        counter.textContent = `${current}%`;
+      } else {
+        counter.textContent = `${current}+`;
+      }
+    }, 20);
+  });
+}
+
+/* ===============================
+   LEAFLET MAP
+================================= */
+let slbusMap = null;
+let routeLine = null;
+
+const cityCoords = {
+  colombo: [6.9271, 79.8612],
+  kandy: [7.2906, 80.6337],
+  galle: [6.0535, 80.2210],
+  jaffna: [9.6615, 80.0255],
+  negombo: [7.2084, 79.8358],
+  matara: [5.9549, 80.5550],
+  hambantota: [6.1241, 81.1185],
+  nuwaraeliya: [6.9497, 80.7891]
+};
+
+function initLeafletMap() {
+  const mapEl = document.getElementById('slbusMap');
+
+  if (!mapEl || typeof L === 'undefined') return;
+
+  slbusMap = L.map('slbusMap').setView([7.8731, 80.7718], 8);
+
+  L.tileLayer(
+    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+      attribution: '&copy; OpenStreetMap contributors'
+    }
+  ).addTo(slbusMap);
+
+  Object.entries(cityCoords).forEach(([city, coords]) => {
+    L.marker(coords)
+      .addTo(slbusMap)
+      .bindPopup(city.toUpperCase());
+  });
+}
+
+/* ===============================
+   ROUTE MAP DISPLAY
+================================= */
+window.showRouteMap = function (from, to) {
+  if (!slbusMap) return;
+
+  const start = cityCoords[from];
+  const end = cityCoords[to];
+
+  if (!start || !end) return;
+
+  if (routeLine) {
+    slbusMap.removeLayer(routeLine);
+  }
+
+  routeLine = L.polyline(
+    [start, end],
+    {
+      weight: 6,
+      opacity: 0.8
+    }
+  ).addTo(slbusMap);
+
+  slbusMap.fitBounds(routeLine.getBounds(), {
+    padding: [50, 50]
+  });
+
+  L.popup()
+    .setLatLng(end)
+    .setContent(`${from.toUpperCase()} → ${to.toUpperCase()}`)
+    .openOn(slbusMap);
+};
+
+/* ===============================
+   PASSWORD TOGGLE
+================================= */
+window.togglePassword = function (inputId, btn) {
+  const input = document.getElementById(inputId);
+
+  if (!input) return;
+
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.innerHTML = '🙈';
+  } else {
+    input.type = 'password';
+    btn.innerHTML = '👁️';
+  }
+};
+
+window.switchAuthTab = function (tab) {
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const loginTab = document.getElementById('loginTab');
+  const registerTab = document.getElementById('registerTab');
+
+  if (!loginForm || !registerForm) return;
+
+  if (tab === 'login') {
+    loginForm.style.display = 'block';
+    registerForm.style.display = 'none';
+
+    loginTab.classList.add('active');
+    registerTab.classList.remove('active');
+  } else {
+    loginForm.style.display = 'none';
+    registerForm.style.display = 'block';
+
+    registerTab.classList.add('active');
+    loginTab.classList.remove('active');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const loginForm = document.getElementById('loginForm');
+
+  if (loginForm) {
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        const res = await Auth.login({
+          email,
+          password
+        });
+
+        if (res.user?.role === 'admin') {
+          window.location.href = '/pages/admin.html';
+        } else {
+          window.location.reload();
+        }
+
+      } catch (err) {
+        alert(err.message || 'Login failed');
+      }
     });
-  });
+  }
 
-  // Close modal buttons
-  document.querySelectorAll('.modal-close, [data-modal-close]').forEach(btn => {
-    btn.addEventListener('click', () => Modal.closeAll());
-  });
+  setTimeout(() => {
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
 
-  // Logout buttons
-  document.querySelectorAll('[data-action="logout"]').forEach(btn => {
-    btn.addEventListener('click', () => Auth.logout());
+    if (loginEmail) loginEmail.value = '';
+    if (loginPassword) loginPassword.value = '';
+  }, 100);
+});
+
+const registerForm = document.getElementById('registerForm');
+
+if (registerForm) {
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById('registerName').value;
+    const email = document.getElementById('registerEmail').value;
+    const password = document.getElementById('registerPassword').value;
+
+    try {
+      await Auth.register({
+        name,
+        email,
+        password
+      });
+
+      window.location.reload();
+
+    } catch (err) {
+      alert(err.message || 'Registration failed');
+    }
+
+    setTimeout(() => {
+      const loginEmail = document.getElementById('loginEmail');
+      const loginPassword = document.getElementById('loginPassword');
+      const registerName = document.getElementById('registerName');
+      const registerEmail = document.getElementById('registerEmail');
+      const registerPassword = document.getElementById('registerPassword');
+
+      if (loginEmail) loginEmail.value = '';
+      if (loginPassword) loginPassword.value = '';
+
+      if (registerName) registerName.value = '';
+      if (registerEmail) registerEmail.value = '';
+      if (registerPassword) registerPassword.value = '';
+    }, 100);
   });
+}
+
+window.showForgotPassword = function () {
+  Modal.open('forgotPasswordModal');
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const forgotForm = document.getElementById('forgotPasswordForm');
+
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById('forgotEmail').value;
+
+      try {
+        const response = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          //alert('Reset link generated. Opening reset page...');
+
+          Modal.close('forgotPasswordModal');
+
+          window.location.href = result.resetLink;
+        } else {
+          alert(result.message);
+        }
+
+      } catch (err) {
+        alert('Failed to send reset link');
+      }
+    });
+  }
 });
